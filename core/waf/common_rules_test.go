@@ -183,6 +183,73 @@ func TestCommonRulesProcessCgroupQueryProbes(t *testing.T) {
 	}
 }
 
+func TestCommonRulesObservedCredentialAndConfigProbes(t *testing.T) {
+	rs := loadCommonRules(t)
+	groups := []struct {
+		id    string
+		paths []string
+	}{
+		{"dotfile-probe", []string{
+			"/.git-credentials", "/.composer/auth.json", "/.config/gh/hosts.yml",
+		}},
+		{"cloud-credentials-probe", []string{
+			"/serviceAccountKey.json", "/gc-service.json", "/rclone.conf",
+			"/credentials.ini", "/sendgrid.env", "/ses.env",
+		}},
+		{"application-config-probe", []string{
+			"/compose.yaml", "/compose.yml", "/serverless.yaml",
+			"/appsettings.Production.json", "/config/database.json",
+			"/config/environment.json", "/config/settings.local.yml",
+		}},
+		{"database-backup-probe", []string{"/php_info.php"}},
+		{"webshell-probe", []string{"/webshell.php"}},
+	}
+	for _, group := range groups {
+		for _, path := range group.paths {
+			for _, suffix := range []string{"", "/details", ".bak", ".old", ".save", "~"} {
+				probePath := path + suffix
+				t.Run(probePath, func(t *testing.T) {
+					assertCommonRule(t, rs, strings.ToUpper(probePath), group.id)
+				})
+			}
+		}
+	}
+	// Repository browsers legitimately expose these filenames. None of the new
+	// root-only rules may turn a source view or download into an IP ban.
+	for _, group := range groups {
+		for _, path := range group.paths {
+			for _, route := range []string{"blob", "raw", "blame", "edit", "commits"} {
+				path := "/melroy/project/-/" + route + "/main" + path
+				t.Run("repository"+path, func(t *testing.T) {
+					if r := rs.Match(&MatchInput{Path: strings.ToLower(path)}); r != nil {
+						t.Fatalf("matched %s, want no match", r.ID)
+					}
+				})
+			}
+		}
+	}
+	for _, path := range []string{
+		"/nested/compose.yaml", "/nested/rclone.conf", "/nested/php_info.php",
+		"/.git-credentials-help", "/.composer/auth.jsonp", "/.config/gh/hosts.ymlp",
+		"/serviceAccountKey.jsonp", "/prefix-gc-service.json", "/rclone.confetti",
+		"/credentials.initial", "/sendgrid.environment", "/ses.envoy",
+		"/compose.yaml-example", "/compose.ymlp", "/serverless.yaml-docs",
+		"/appsettings.production.jsonp", "/config/database.jsonp",
+		"/config/environment.jsonp", "/config/settings.local.ymlp",
+		"/php_info.phpx", "/webshell.phpx", "/test.php", "/i.php", "/pi.php",
+		"/p.php", "/debug.php", "/info", "/firebase.json", "/google-services.json",
+		"/config.js", "/manifest.json", "/openapi.json", "/wp-json/batch/v1",
+		"/dav/projects/10/", "/remote.php/dav/files/user/",
+		"/melroy/project.git/info/refs", "/project/-/archive/main/project-main.tar",
+	} {
+		t.Run("allowed"+path, func(t *testing.T) {
+			if r := rs.Match(&MatchInput{Path: strings.ToLower(path)}); r != nil {
+				t.Fatalf("matched %s, want no match", r.ID)
+			}
+		})
+	}
+}
+
 // These expectations preserve substring coverage as well as exact filenames.
 // Replacing keywords with bounded regexes must not silently lose suffixes.
 func TestCommonRulesDeduplicationCoverage(t *testing.T) {

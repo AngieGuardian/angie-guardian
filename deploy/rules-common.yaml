@@ -66,6 +66,10 @@ rules:
       - "/.vscode/"
       - "/.idea/"
       - "/.bash_history"
+    # Root credential stores; do not match filenames inside repository routes.
+    regexes:
+      - '(?i)^/\.git-credentials(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)^/(?:\.composer/auth\.json|\.config/gh/hosts\.yml)(?:$|/|\.(?:bak|old|save)$|~$)'
 
   # Cloud infrastructure, IAM, and secret scanning
   - id: cloud-credentials-probe
@@ -104,6 +108,7 @@ rules:
     # Exact credential filenames seen in scans; keep generic JSON routes usable.
     regexes:
       - '(?i)(?:^|/)(?:service[-_]account|sa|gcp-sa|gcp-service|credentials|google-credentials|google-key|application_default_credentials|firebase-adminsdk|firebase-key|firebase-credentials|firebase-admin|firebase-service-account|firebaseserviceaccountkey)\.json(?:$|/)'
+      - '(?i)^/(?:(?:gc-service|serviceaccountkey)\.json|rclone\.conf|credentials\.ini|(?:sendgrid|ses)\.env)(?:$|/|\.(?:bak|old|save)$|~$)'
       - '(?i)(?:^|/)var/run/secrets/kubernetes\.io/serviceaccount/token(?:$|/)'
 
   # Container, serverless, and application configs
@@ -137,6 +142,9 @@ rules:
     regexes:
       - '(?i)(?:^|/)(?:config\.(?:py|toml|env)|secrets\.(?:json|env))(?:$|/|\.(?:bak|old|save)$|~$)'
       - '(?i)(?:^|/)config/(?:master\.key|settings\.py|storage\.yml|application\.properties|parameters\.yml|prod\.exs)(?:$|/|\.(?:bak|old|save)$|~$)'
+      # Root disclosure probes only: nested filenames can be public source files.
+      - '(?i)^/(?:(?:compose|serverless)\.ya?ml|appsettings\.production\.json)(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)^/config/(?:database\.json|environment\.json|settings\.local\.yml)(?:$|/|\.(?:bak|old|save)$|~$)'
 
   # Database dumps, environment backups, and diagnostic disclosures
   - id: database-backup-probe
@@ -153,6 +161,7 @@ rules:
 
     # Additional diagnostic routes; generic /info and /test.php remain usable.
     regexes:
+      - '(?i)^/php_info\.php(?:$|/|\.(?:bak|old|save)$|~$)'
       - '(?i)(?:^|/)(?:phpinfo|php-info\.php|phpversion\.php|_phpinfo\.php|old_phpinfo\.php|pinfo\.php|server-info\.php|server-status\.php)(?:$|/|\.(?:bak|old|save)$|~$)'
       - '(?i)^/(?:webroot/index\.php/)?_environment(?:/|$)'
       - '(?i)^/(?:debug/(?:vars|pprof|default/(?:index|view))|_profiler/open)(?:/|$)'
@@ -214,6 +223,7 @@ rules:
       - "/cmd.php"
       - "/b374k.php"
     regexes:
+      - '(?i)^/webshell\.php(?:$|/|\.(?:bak|old|save)$|~$)'
       - '(?i)(?:^|/)vendor/phpunit/phpunit/(?:src/)?util/php/eval-stdin\.php(?:/|$)'
 
   # Dedicated Scanner User-Agent blocklist (Excludes generic HTTP client libraries)
