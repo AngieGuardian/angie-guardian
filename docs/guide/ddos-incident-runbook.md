@@ -4,12 +4,10 @@ Use this checklist when an HTTP attack is affecting a Guardian-protected site.
 Keep a copy with the on-call material: the public documentation may be
 unreachable during the incident.
 
-::: danger Guardian is not a volumetric DDoS terminator
-Guardian sees a request only after Angie has accepted the connection and parsed
-HTTP. A CDN, DDoS provider, load balancer, firewall, or ISP must absorb bandwidth
-exhaustion, SYN floods, connection floods, TLS-handshake floods, and QUIC abuse.
-Angie owns request parsing, HTTP/2 streams, slow clients, request sizes, and
-local connection admission. Guardian owns Layer-7 decisions after that point.
+::: danger Mitigate floods upstream
+Use upstream protection for bandwidth, connection, TLS and QUIC floods.
+Angie parses HTTP and handles slow clients and local limits. Guardian applies
+security policy to the parsed requests.
 :::
 
 ## First five minutes

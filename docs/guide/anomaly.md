@@ -1,65 +1,37 @@
 # Train the Anomaly Model
 
-The statistical anomaly scorer rates each unvouched request that reaches its
-pipeline stage against a per-domain baseline learned from your own traffic.
-Training and scoring normalize host case, ports, trailing dots, and bracketed
-IPv6 the same way domain config lookup does, so equivalent host spellings use
-one baseline. Valid PoW tokens short-circuit the scorer after WAF rule checks:
-`deny` and `block` still apply, while `challenge` is already satisfied. With a
-trained model in place, Guardian can challenge or deny
-bot-shaped requests that no static WAF rule would catch, and scale the PoW
-difficulty with the suspicion score.
+Guardian learns normal traffic from your Angie access logs and scores requests
+against that baseline. A valid PoW cookie skips anomaly scoring. WAF deny and
+block rules still apply.
 
 ## What training gives you
 
-The trainer reads your access logs and writes one compact JSON artifact. Each
-domain gets a domain-wide fallback plus bounded baselines for its busiest HTTP
-method and first-path-segment combinations. Each baseline contains numeric
-aggregates and two frequency tables; it records the *shape* of traffic, not
-individual visitors, IPs, or sessions. In return, three things change at
-runtime:
+The model stores aggregate traffic patterns for each domain and its busiest
+route and method combinations. Guardian can use it to:
 
-- **Bot-shaped requests can be caught without a WAF rule.** A scanner using a
-  fresh path list, or probing a CVE nobody has written a rule for yet, still
-  looks nothing like normal traffic for that host. The WAF has no rule to match;
-  the scorer has an opinion anyway.
-- **PoW difficulty scales with suspicion.** Instead of one flat difficulty for
-  everyone, the score picks a point in `[base_difficulty, max_difficulty]`. A
-  borderline client pays a cheap puzzle, an obvious bot pays an expensive one.
-- **Ordinary visitors can stop seeing challenges entirely.** With
-  `pow.mode: suspicion` the catch-all interstitial is off, so only requests the
-  scorer (or an explicit WAF, GeoIP, or reputation rule) flags get challenged.
+- Challenge or deny unusual requests even without a matching WAF rule.
+- Raise PoW difficulty as the anomaly score rises.
+- With `pow.mode: suspicion`, challenge only traffic flagged by the model or
+  another configured policy.
 
-An enabled anomaly stage requires a configured, readable, valid model:
-`guardiand -t` and startup fail otherwise, and every explicitly configured
-domain that enables scoring must have a baseline in the artifact (so a
-misspelled or under-trained domain cannot silently start unprotected). A
-defaults-only policy can still receive unseen hosts: those requests are marked
-as missing a baseline, the anomaly stage has no opinion, and the other
-pipeline stages continue to apply.
+Validation and startup require a valid baseline for each configured domain
+with scoring enabled. An unconfigured host without a baseline skips anomaly
+scoring and still goes through the other policy checks.
 
 ## 1. Collect JSON access logs
 
-The trainer does not parse Angie's default `combined` log format. It strictly
-requires one JSON object per line with `host`, `method`, `uri`, `status`,
-`user_agent`, and `guardian_action`. Extra fields are allowed, but missing,
-duplicate, wrongly typed, malformed, or invalid required fields are counted as
-bad input. Required member names are case-sensitive, and invalid UTF-8 or a
-trailing JSON value is rejected. A line over the 1 MiB input limit aborts the
-scan instead of being
-silently skipped. [`deploy/angie-json-log.conf`](https://github.com/AngieGuardian/angie-guardian/blob/main/deploy/angie-json-log.conf) defines the matching
-`guardian_json` format. Its additional `guardian_reason`,
-`guardian_pow_exemption`, `guardian_auth_status` and
-`guardian_auth_upstream_status` string fields are compatible with the reader;
-its existing field names and types are retained.
+Use the `guardian_json` format from
+[`deploy/angie-json-log.conf`](https://github.com/AngieGuardian/angie-guardian/blob/main/deploy/angie-json-log.conf).
+The trainer expects one UTF-8 JSON object per line with six case-sensitive
+fields: `host`, `method`, `uri`, `status`, `user_agent` and
+`guardian_action`. Extra fields are allowed. Missing, duplicate or invalid
+required fields and malformed JSON count as bad input. A line over 1 MiB
+aborts the scan.
 
-Use the existing JSON access destination for the complete window, not a log
-restricted to deny/refuse/shed/challenge decisions: training needs allowed
-application traffic. Empty `guardian_action` values from unprotected requests,
-early auth-basic rejections or failed auth hops remain invalid input under the
-existing strict policy. The extra auth status fields make those cases observable
-but do not relax validation or automatically filter them. Review the input
-selection and existing invalid-input tolerance when collecting such a stream.
+Train on the full access log for the selected window, including allowed
+traffic. Unprotected requests, early auth-basic rejections and failed auth
+requests can leave `guardian_action` empty, which counts as bad input. Check
+the log selection and invalid-input tolerance before training.
 
 A `log_format` has to be declared in the `http {}` context, and can then be
 referenced by name from any `access_log` directive. So it is two steps: include
@@ -310,17 +282,10 @@ an explicitly configured domain has no baseline. Defaults-only traffic to an
 unknown host stays fail-open for this stage but increments the
 missing-baseline counter.
 
-**Treat the artifact as perishable, but retrain deliberately.** Sites change
-(new sections, a new mobile app UA, a redesign shifting every path prefix),
-and Guardian hot-swaps the file within seconds but never expires a model on
-its own, so a stale artifact slowly turns legitimate new traffic into
-anomalies. That argues for revisiting the model, not regenerating it on a
-tight timer: each retrain replaces the distribution you tuned your thresholds
-against. Retrain when something changed that should change the baseline, and
-recheck the score histogram afterwards. See
-[Running the anomaly trainer](/guide/production#running-the-anomaly-trainer)
-for the operational side, including why retraining over an attack window can
-teach the baseline that the attack is normal.
+**Retrain when normal traffic changes.** Models stay active until replaced.
+Use an attack-free window and recheck the score histogram after updating the
+baseline. Guardian loads a valid replacement within seconds. See
+[Running the anomaly trainer](/guide/production#running-the-anomaly-trainer).
 
 **Roll out in observation mode first.** Set `observe_only: true` and watch the
 `guardian_anomaly_score` histogram for a few days. Do not try to simulate this

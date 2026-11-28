@@ -143,17 +143,17 @@ only if validation succeeds:
 sudo angie -t && sudo systemctl reload angie
 ```
 
-Request your real protected hostname through Angie:
+Request a PoW-protected page on your site with `Accept: text/html`:
 
 ```sh
-curl -i https://example.com/
+curl -i -H 'Accept: text/html' https://example.com/
 ```
 
-With the default PoW policy, a client without a Guardian cookie should receive
-the challenge page. Open the same URL in a browser: the first visit should
-solve proof of work, and subsequent visits should reuse the signed cookie.
+With the default PoW policy, this should return the challenge page. Open the
+same URL in a fresh browser session to solve the puzzle and check that
+subsequent visits reuse the cookie.
 
 For everyday operator commands, run `sudo guardianctl --help` or see
 [Admin operations](/guide/admin#everyday-operations). Continue with
-[Run it in Production](/guide/production) for backups, monitoring, store
-choices, upgrades, and optional anomaly training.
+[Run it in Production](/guide/production) for monitoring, store choices and
+optional anomaly training.

@@ -723,28 +723,18 @@ its effective overlays, inherited entries included:
 
 ### `POST /admin/reload`
 
-Re-read `guardian.yaml` and apply it without a restart, exactly like sending
-the daemon a `SIGHUP`. Domains, allow/denylists, thresholds, PoW settings,
-rule/model file sets, GeoIP databases, reputation feeds and the log level all
-take effect immediately; behavioural state (active blocks, counters, issued
-tokens) is untouched. A config that fails to load or validate is rejected
-with `422` and the running config stays active.
+Re-read `guardian.yaml` and apply reloadable changes, like `SIGHUP`.
+Active blocks, counters and tokens survive the reload. Invalid files or
+changes to startup-only fields return `422` and leave the running config active.
 
 ```json
 {"reloaded":true}
 ```
 
-Listener addresses, the store backend, signing key paths, admin token setup and
-`admin.recent_decisions_capacity` are fixed at startup; changing those fields still requires
-a restart
-(the reload is rejected with `422`, leaving the active config unchanged).
-
 ### `GET /admin/reload/preflight`
 
-Answers "would SIGHUP apply the on-disk `guardian.yaml`?" without applying
-anything, so reloads become predictable instead of trial and error. It
-re-reads the file and diffs the startup-fixed fields against the running
-process:
+Validate the on-disk `guardian.yaml` and report which edits require a
+restart. This check leaves the running config active.
 
 ```json
 {"reloadable":true,"restart_required":[]}
@@ -761,19 +751,11 @@ in `error`, exactly what a reload would be rejected for.
 
 ### `GET /admin/dashboard`
 
-The built-in reporting page (only when `admin.dashboard: true`). On startup
-guardiand logs only the bare URL; enter the token from `admin.token_file` (or
-your configured secret) into the login gate. Configured and persistent tokens
-are never embedded in process logs. Every data call the page makes goes to the
-token-guarded `/admin/*` endpoints. See
-[the reporting dashboard](/guide/admin#the-reporting-dashboard). Headline and
-recent-decision data refresh every five seconds; the active-block list is
-capped at 1000 rows, cached for one minute, and refreshed immediately after a
-block/unblock action. Incomplete mirror counts are reported as lower bounds
-without a fallback full-store scan. The activity charts share fixed-axis
-`5m / 15m / 30m / 1h / all` controls over a compact full-ring feed; detailed table
-and GeoIP rows remain capped at 1024. This is a per-instance live incident view.
-Use `/metrics` with Prometheus retention and Grafana for historical analysis.
+Serves the dashboard HTML when `admin.dashboard: true`. The page opens a
+login gate, and its data requests require a bearer token. Recent decisions
+show up to 1,024 rows by default. Use the **Rows** control to change the limit
+or fetch all retained matches. See the
+[dashboard guide](/guide/admin#the-reporting-dashboard).
 
 ## Runtime diagnostics
 

@@ -1,8 +1,16 @@
+---
+pageClass: manual-installation
+---
+
 # Manual Installation
 
 Use this guide to install a pinned release on a Linux systemd host, inspect
-an archive before installation, or build from source. For Debian/Ubuntu's
-one-command installer, follow [Getting Started](/guide/getting-started).
+an archive before installation, or build from source.
+
+::: info Installing on Debian or Ubuntu?
+Use the one-command installer in [Getting Started](/guide/getting-started).
+:::
+
 For containers, follow the [production Docker guide](/guide/production#docker).
 
 ## Prerequisites

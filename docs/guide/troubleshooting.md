@@ -212,87 +212,6 @@ defaults:
     "/robots.txt": { pow: { enabled: false } }
 ```
 
-**A stylesheet, image or `fetch()` gets a bare `403` instead of the page.** A
-request that cannot execute the interstitial is refused a challenge rather than
-issued one (scoring it for abandoning a page it cannot run is how an ordinary
-browser talks itself into a `challenge_farm` block). Usually a favicon or a
-stale SPA `fetch()`, and benign. The details:
-
-- Counted as `guardian_challenges_total{outcome="subresource_refused"}` and
-  recorded with action `refuse`, so it neither inflates challenge counts nor
-  appears in `GET /admin/decisions?action=challenge`. A token-failure refusal
-  has reason `pow:unchallengeable`; one selected by another policy keeps that
-  policy's reason.
-- A subresource carrying a valid token is never affected: the token stage
-  allows it long before the challenge handler is reached.
-- If a top-level *navigation* is being refused, an intermediate proxy is
-  rewriting `Sec-Fetch-Dest`; stop it doing that.
-- The off switch is `pow: { refuse_unchallengeable: false }` (fleet-wide, per
-  domain, or per path). Do not clear the header in
-  `location @guardian_challenge` instead: the decision is recorded at the auth
-  subrequest, which still sees the client's real header, so the log would say
-  a challenge was withheld from a client that was handed one.
-
-**`curl`, an API client or a feed reader gets a bare `403` instead of the
-interstitial.** Counted as
-`guardian_challenges_total{outcome="accept_heuristic_refused"}`. When a request
-carries no Fetch metadata at all, its `Accept` header is the only heuristic
-left for telling a page navigation from a request unlikely to render one, so an
-`Accept` that is present and names neither `text/html` nor `text/*` is refused
-a challenge instead of being issued one it will probably drop. The case this
-was built for is the browser's own favicon service: it refreshes a known icon
-URL on a system principal with no cookie (whatever the token's `SameSite`
-policy, so no token-based allowance can ever reach it), no `Sec-Fetch-*` even
-over HTTPS, and `Accept: */*`, and would otherwise escalate the visitor on
-every page render; the only response that stops it re-requesting is the real file. If the
-request volume is the problem rather than the decision, exempt the path with a
-`pow: { enabled: false }` overlay so the file is served and cached.
-
-`Accept` is a heuristic, not proof: `*/*` formally accepts HTML, and the Fetch
-standard only says browsers *should* send the document `Accept` value for a
-navigation. So it is consulted last, and never against a stronger signal:
-`Sec-Fetch-Dest` naming any document-like destination or
-`Sec-Fetch-Mode: navigate` exempts the request whatever it asks for, as does an
-absent `Accept` or one that is not a well-formed media range (refusing on input
-that cannot be read is deciding from noise). The 403 body names what would
-change the outcome, so it is worth reading rather than just counting:
-`proof-of-work challenge requires a document navigation: Accept must list
-text/html or text/*`.
-
-**The tradeoff, stated plainly.** On modern HTTPS browsers a recognized
-document destination protects customized `Accept` values. Where Fetch metadata
-is unavailable (plain HTTP, older clients, a proxy that strips the headers),
-this can refuse an unusual real navigation whose `Accept` lacks `text/html`.
-That is deliberate, and the case to watch if you serve a plain-HTTP vhost to
-unusual clients; the off switch is the same
-`pow: { refuse_unchallengeable: false }`, scopable to the one site or path that
-needs it. Clearing `Accept` in `location @guardian_challenge` is not an
-equivalent: besides the mismatch described above, it would hide the header from
-any WAF rule targeting `header:accept`.
-
-**`guardian_challenges_total{outcome="frame_unscored"}` is climbing.** Your
-protected URLs are being loaded in a frame whose Fetch metadata cannot establish
-that the interstitial will render, so those issuances raise difficulty but are
-never reported as `challenge_farm` (without the exemption, a third party could
-drive arbitrary visitors into a block on your site simply by framing it in a
-loop). The metric does not by itself mean a hostile third party: the metadata
-is ambiguous, which is the whole reason these are issued rather than refused.
-`Sec-Fetch-Site` accumulates across the redirect chain, so your own embedded
-login callback (`A -> IdP -> A` inside a same-origin iframe) reports
-`cross-site` and lands here too, as does any `fencedframe` navigation. Before
-concluding you are being framed, check whether the URIs involved are your own
-SSO or embed callbacks; a steady rate against ordinary page URLs you never
-frame yourself is the signal worth chasing.
-
-**The `Sec-Fetch-*` protections above do not apply on a plain-HTTP site.**
-Browsers send those headers only to potentially-trustworthy origins (HTTPS and
-localhost), so over plain HTTP every destination reads as unknown and the
-pre-existing challenge-everything behaviour applies to subresources and frames
-alike. The `Accept` refusal is the one exception: it needs no Fetch metadata,
-so it is the sole protection that works over plain HTTP, and for the same
-reason the only one whose false-positive risk is higher there, since nothing
-stronger is available to exempt an unusual navigation.
-
 **Everyone is challenged too aggressively.** If `pow.mode: always`, every
 unvouched request is challenged once per `token_ttl`. Lower `base_difficulty`
 or switch to `pow.mode: suspicion` (disables the catch-all; explicit anomaly,
@@ -310,7 +229,7 @@ it from
 |---|---|---|
 | `pow:no_token` | No `guardian_token` cookie arrived at all. | The client is fetching anonymously, or the cookie never reached Guardian: check that Angie relays it with `proxy_set_header X-Guardian-Cookie $http_cookie`. |
 | `pow:unchallengeable` | No cookie arrived **and** Guardian classified the request as unable to complete a challenge, so none was issued. Recorded with action `refuse`, not `challenge`. Only a token-failure reason is replaced this way: a WAF, anomaly, GeoIP or reputation challenge aimed at the same client is also refused but keeps its own reason. | Expected, and usually benign: an `<img>`, an API client, or the browser's own favicon service. Not a token problem, so do not go looking for one. If recurring volume bothers you rather than the decision, give the polled path a [`pow: { enabled: false }` overlay](/reference/configuration#per-path-overrides-domains-host-paths) so the real file is served and cached. |
-| `pow:token_expired` | Real work, but past its `exp` or older than this path's `token_ttl`. | Normal once per `token_ttl`. A tight loop means `token_ttl` is shorter than you meant, a [per-path overlay](/reference/configuration#per-domain-options-defaults-and-domains-host) sets a shorter one than the path that issued the token, or the verifier's clock is ahead. |
+| `pow:token_expired` | Past the token's `exp` or this path's `token_ttl`. | Check the configured TTL, [per-path overrides](/reference/configuration#per-path-overrides-domains-host-paths) and verifier clock. |
 | `pow:token_binding` | Correctly signed and in date, but bound to another host or client. | Tokens bind to host + IP + User-Agent. Expect this from a visitor whose egress IP changes (mobile, CGNAT, a VPN toggling) or across two hostnames of the same site. Persistent and site-wide means the client IP Guardian sees is not stable: check `proxy_set_header X-Guardian-IP` and any proxy in front of Angie. |
 | `pow:token_underdifficulty` | Real token, solved at fewer bits than this path demands. | A per-path `base_difficulty` higher than where the visitor earned their token. Expected on entering a stricter path; they solve once more and continue. |
 | `pow:token_invalid` | Did not parse or verify under any live signing key. | An empty, truncated, or mangled cookie; a token from another deployment; a signing key that rotated out; or an issuer clock ahead of the verifier, leaving `nbf` in the future. If it appears fleet-wide after a restart or rotation, see [Tokens rejected across replicas / after a restart](#tokens-rejected-across-replicas-after-a-restart). |
@@ -321,6 +240,32 @@ matching. `pow:unchallengeable` does carry a distinct `action` label value
 (`refuse`), which is the point: a challenge that was never issued should not be
 counted as one. Alerts that count challenges should exclude
 `action="refuse"`.
+
+### Browser challenge refusals and frames
+
+- **An image, stylesheet or `fetch()` gets `403`.** Guardian withholds the
+  interstitial from subresources that need a challenge
+  (`subresource_refused`). If a page navigation shows this outcome, check
+  whether a proxy rewrites `Sec-Fetch-Dest`.
+- **curl or a feed reader gets `403`.** When Fetch metadata leaves the
+  request type unclear, Guardian looks for `text/html` or `text/*` in a
+  valid `Accept` header (`accept_heuristic_refused`). To test the challenge,
+  [make an HTML request](/guide/getting-started#_4-verify-and-enable-protection).
+  If a static file is fetched repeatedly, disable PoW on that path so it can
+  be served and cached.
+- **`frame_unscored` is rising.** Some frames get progressively harder
+  challenges without adding to `challenge_farm`. Check for embedded login
+  or SSO redirects before treating this metric as evidence of abuse.
+
+These outcomes appear in `guardian_challenges_total`. A refusal is recorded
+with action `refuse` and keeps the policy reason that triggered it, or uses
+`pow:unchallengeable` for the default challenge.
+
+Subresource and frame checks need Fetch metadata. Without it, as on plain
+HTTP outside localhost, the `Accept` fallback can refuse a real navigation.
+Set `pow: { refuse_unchallengeable: false }` for the affected domain or path.
+Keep request headers intact so the
+[auth and challenge handlers agree](/guide/angie#what-the-two-hops-relay).
 
 ## "Guardian is down but the site still works"
 
@@ -401,48 +346,28 @@ says. Check the startup log line `admin token loaded`/`generated`.
 
 ## Config edit didn't take effect
 
-Most of `guardian.yaml` hot-reloads on `SIGHUP` / `POST /admin/reload`
-(domains, lists, thresholds, difficulty, rules/model/geoip/feed sources,
-`log_level`). A handful of fields are fixed at startup (`listen`,
-`admin.listen`, `trusted_proxy`, the `store` block, signing key paths, and the
-admin token/token-file/dashboard setup); a reload that changes one is rejected,
-so restart instead. The running config stays active after any rejected reload
-and the error is logged (or returned `422` from the admin endpoint).
-`guardiand -t` validates the config and its startup-required local artifacts
-before reloading, and
-[`GET /admin/reload/preflight`](/reference/admin-api#get-admin-reload-preflight)
-lists exactly which changed fields would require a restart.
+Run `guardiand -t` to validate the file. Use `sudo guardianctl reload --check`
+to see which edits require a restart. A rejected reload leaves the running
+configuration active. See [Hot reload](/guide/configuration#hot-reload).
 
 ## Challenge issuance is slow / the store can't keep up
 
-Under a very high rate of *new* clients (each triggering a challenge write),
-the embedded writer becomes the ceiling: ~152k issuances/s on `pebble` async,
-~56k/s on `buntdb` async, and ~35k/s on `pebble` with `sync: true`
-(fsync-per-write) on the reference machine. Symptoms: rising challenge latency,
-`guardian_store_op` latency climbing. Remedies: set `store.sync: false` (the
-default) if you had turned fsync on; move to the `redis`/`valkey` backend to
-share the write across replicas; set `pow.mode: suspicion` so most requests do
-no write; or enable [attack mode](/guide/attack-mode), whose stateless issuance
-removes the write at issue time entirely when a flood trips the posture. See
-[Choosing a store backend](/guide/production#choosing-a-store-backend).
+If challenge issuance slows and store operation latency rises, check the
+rate of new clients. Each normal issue writes to the store. Async Pebble
+can handle more writes than synchronous Pebble on the
+[reference benchmark](/guide/load-testing#benchmark-results).
+
+Use `pow.mode: suspicion` if the site can challenge selectively. During a
+flood, [attack mode](/guide/attack-mode) can issue stateless challenges.
+See [Choosing a store backend](/guide/production#choosing-a-store-backend).
 
 ## Tokens rejected across replicas / after a restart
 
-The signal to look for is `pow:token_invalid` in
-`GET /admin/decisions?reason=pow`: a key problem rejects tokens at the
-signature, so it reads as invalid rather than expired or wrongly bound. Clock
-skew can produce either time verdict: a verifier behind the issuer sees a
-not-yet-valid `nbf` and reports `pow:token_invalid`, while a verifier far enough
-ahead sees an elapsed `exp` and reports `pow:token_expired`.
+Check recent decisions for `pow:token_invalid` or `pow:token_expired`.
 
-Multi-instance replicas must share the signing key (`signing_key_file`) and
-`previous_key_dir`, or one instance won't verify another's tokens. The key is
-never regenerated across a restart, so restarts don't log clients out unless
-the key file moved or its directory isn't persisted (check a container's
-volume mounts). Keep replicas NTP-synced: skew larger than a token's validity
-window also rejects otherwise-valid tokens. Live replicas refresh shared key
-files automatically after rotation; if rejection continues, verify both paths
-really refer to the same shared filesystem and that every replica can read the
-archive and acquire the key's rotation lock. Retired archives stop
-participating in verification after the seven-day token horizon even if the
-files are retained on disk.
+- Verify that all replicas use the same `signing_key_file` and
+  `previous_key_dir`, and that those paths survive container replacement.
+- Check clock synchronisation. Skew can make a token appear invalid or expired.
+- After rotation, confirm each replica can read the shared keys and acquire
+  the rotation lock. See [Key rotation](/guide/production#key-rotation) for
+  the retired-key verification window.

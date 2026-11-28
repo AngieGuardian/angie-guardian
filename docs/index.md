@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Angie Guardian
   text: WAF & proof-of-work bot firewall for Angie
-  tagline: Stop HTTP floods and AI scrapers at 180,000+ requests per second without slowing down real users. Ultra-fast, adaptive Proof-of-Work bot defense with no reverse-proxy bottleneck and no external database required.
+  tagline: Stop HTTP floods and AI scrapers at 180,000+ requests per second without slowing down real users.
   image:
     src: /logo.svg
     alt: Angie Guardian
@@ -29,6 +29,8 @@ features:
   - icon: ⚡
     title: Built for speed
     details: Write paths clear <b>150k+ req/sec</b> on a single node. Verified tokens are cached in-process (about 0.15ms, allocation-free) up to and including <b>188,000 requests per second</b>.
+    link: /guide/what-is-guardian#performance
+    linkText: See benchmark results
   - icon: 🌍
     title: Origin intelligence
     details: Verified crawler allowlisting by <b>rDNS identity</b> (never forgeable User-Agents), GeoIP country/ASN scoping, and external IP reputation feeds with background refresh and fail-open semantics.
@@ -46,7 +48,7 @@ features:
     details: In-memory for dev, <b>embedded Pebble or BuntDB</b> for durable single-node setups, and Redis/Valkey for high-availability cluster state sharing.
   - icon: 🕸️
     title: Optional WASM module
-    details: Store-free WAF checks compiled directly to <b>WebAssembly</b> running in-process inside Angie for zero-latency, store-less integration.
+    details: Run Guardian's firewall checks directly in Angie with the optional <b>WebAssembly</b> module.
 ---
 
 ## Quick start

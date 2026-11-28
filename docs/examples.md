@@ -160,26 +160,10 @@ domains:
 
 ## WAF rules: shared protection with domain additions
 
-WAF rules are not auto-discovered: one or more rules files must be installed on
-disk and named by `waf.rules.files`, with `enabled: true`, or no
-WAF rule matching happens at all. The install recipe in the
-[production guide](/guide/production#systemd) copies the shipped starter file
-[`deploy/rules-common.yaml`](https://github.com/AngieGuardian/angie-guardian/blob/main/deploy/rules-common.yaml)
-to `/etc/guardian/rules.d/common.yaml`; a
-configured file that is missing fails validation (and so startup) rather than
-silently matching nothing.
-
-`defaults.waf.rules` is inherited by every domain and path overlay. Files named
-by a narrower scope extend that inherited policy; they do not replace it. The
-effective order is defaults first, then domain additions, then matching path
-additions. You can disable matching for a scope, or remove selected rules from
-the combined set by their exact `id` with `disabled_ids` (no need to copy a
-file for one exception). The `id`
-inside a rules file is both the log/reason label (a hit reports `waf:<id>`)
-and the case-sensitive selector for exclusions; rules are evaluated in
-effective file order and then file order, first match wins, and a disabled rule
-simply falls through to the next matching rule. Rule IDs must be unique across
-the effective files so exclusions and decision reasons stay unambiguous:
+Enable `waf.rules` and list every rules file it should load. The
+[host installer](/guide/production#systemd) puts the starter set at
+`/etc/guardian/rules.d/common.yaml`. Files run in defaults, domain, then path
+order. Use case-sensitive `disabled_ids` to skip a shared rule for one scope.
 
 ```yaml
 defaults:
@@ -245,27 +229,13 @@ rules:
     regexes: [ '^/' ]
 ```
 
-Effective file order is policy order: `common.yaml` runs before this file. In
-`api.yaml`, the two narrow allow rules must stay before the fallback deny,
-while the unsafe-method rule stays first so a matching method cannot bypass it
-by sending an allowed `Accept` value. An allow decision is terminal at the WAF
-stage, but requests already denied by an earlier common rule, denylist, active
-block, or honeypot remain denied. To exempt this API from a common rule, list
-that common rule's ID in this domain's `disabled_ids`; the remaining common and
-API rules keep their order.
+Keep the method deny first and the narrow allows before the fallback deny.
+An earlier rule in `common.yaml` can still decide the request. Use
+`disabled_ids` for an intentional exception, and inspect the effective policy
+with [`GET /admin/config`](/reference/admin-api#get-admin-config).
 
-`disabled_ids` overlays like every list: omitted inherits the parent's
-resolved list, `[]` clears inherited exclusions, and a non-empty list replaces
-them wholesale. Unknown, empty or duplicate ids are rejected at `-t`, startup
-and reload, as are duplicate paths or rule IDs across an effective file set. A
-rules-file update that removes a still-excluded id keeps the last-good combined
-policy active, so a typo or rename can never silently re-enable a rule.
-`GET /admin/config` shows each scope's ordered effective `files` and exclusions
-together.
-
-See [the WAF rules walkthrough](/guide/configuration#waf-rules)
-for the file format, inheritance, and hot-reload behavior, and the
-[field reference](/reference/configuration#waf-rules) for every rule field.
+See [WAF rules](/guide/configuration#waf-rules) for inheritance, validation
+and reload behaviour.
 
 ## Suspicion-only challenges (anomaly model)
 
@@ -327,23 +297,10 @@ domains:
 
 ## The full annotated example
 
-The complete
-[`guardian.example.yaml`](https://github.com/AngieGuardian/angie-guardian/blob/main/guardian.example.yaml)
-shipped with every release, every option annotated. It is the **host/systemd profile**: loopback listeners, root-owned
-read-only config under `/etc/guardian`, generated keys and state under
-`/var/lib/guardian` (see
-[Filesystem layout and ownership](/guide/production#filesystem-layout-and-ownership)).
-The [host installer](/guide/getting-started#_1-install-guardian) installs this
-file and its required starter rules at those exact paths. For the equivalent
-commands, see [Manual Installation](/guide/manual-installation#_2-configure-guardian).
-For containers, follow the
-[Docker section of the production guide](/guide/production#docker), which
-adapts the listeners (`0.0.0.0` + `trusted_proxy` behind loopback-only port
-bindings) and puts keys and state on named volumes. The repo's
-[`deploy/docker/guardian.docker.yaml`](https://github.com/AngieGuardian/angie-guardian/blob/main/deploy/docker/guardian.docker.yaml)
-is the runnable **demo harness only**; it
-contains a fixed admin token and demo-only exceptions, so don't copy it into
-production.
+The [host installer](/guide/getting-started#_1-install-guardian) uses this
+[annotated systemd profile](https://github.com/AngieGuardian/angie-guardian/blob/main/guardian.example.yaml).
+For containers, use the [Docker setup](/guide/production#docker) and replace
+the demo token and exceptions with your own settings.
 
 <!-- Included verbatim from the repo root; edit guardian.example.yaml, not this page. -->
 <<< ../guardian.example.yaml
