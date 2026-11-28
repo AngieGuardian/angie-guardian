@@ -32,7 +32,7 @@ import (
 
 // PassPath is the public URL of the solution endpoint as exposed by the
 // Angie glue; the challenge page posts here.
-const PassPath = "/__guardian/pass"
+const PassPath = web.ChallengePassPath
 
 const (
 	argonWorkerURL = "/__guardian/assets/argon2id-worker-7f29b3775dcc35b0.js"
@@ -76,8 +76,7 @@ type Server struct {
 	inflight      atomic.Int64
 	argonInflight atomic.Int64
 
-	challengePage challengeRenderer
-	deniedHTML    []byte
+	deniedHTML []byte
 }
 
 // New builds the auth-path server. Domain config is read through the engine
@@ -85,9 +84,8 @@ type Server struct {
 func New(engine *core.Engine, mgr *pow.Manager, st store.Store, m *metrics.Metrics, log *slog.Logger) *Server {
 	s := &Server{
 		engine: engine, pow: mgr, store: st, metrics: m, log: log,
-		counters:      store.NewCounterCache(st),
-		mux:           http.NewServeMux(),
-		challengePage: newChallengeRenderer(),
+		counters: store.NewCounterCache(st),
+		mux:      http.NewServeMux(),
 	}
 	s.deniedHTML, _ = web.FS.ReadFile("denied.html")
 
@@ -632,7 +630,7 @@ func (s *Server) handleChallenge(w http.ResponseWriter, r *http.Request) {
 		payload.NoScriptURL = PassPath + "?cid=" + ch.ID + "&nojs=1"
 		payload.NoScriptWaitSeconds = int(s.pow.NoJSMinDelay / time.Second)
 	}
-	err = s.challengePage.RenderChallenge(w, payload, dcfg.PoW.NoScriptFallback, refreshSeconds)
+	err = dcfg.PoW.CompiledChallengePage().RenderJSON(w, payload, dcfg.PoW.NoScriptFallback, refreshSeconds, ch.ID)
 	if err != nil {
 		s.log.Error("challenge render failed", "err", err)
 	}

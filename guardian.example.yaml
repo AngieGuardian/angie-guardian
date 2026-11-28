@@ -303,6 +303,21 @@ defaults:
     # challenge's original URI selects it. This never bypasses global limits.
     # noscript_redemption_rate_limit: 6/min
     # noscript_fallback: true
+    #
+    # Customize the challenge page under defaults or a domain's pow settings.
+    # Domains inherit individual fields. Built-in values are shown below.
+    # challenge_page:
+    #   show_progress_bar: true  # set false to hide the bar and keep the status text
+    #   text:
+    #     heading: "Checking your browser…"
+    #     description: >-
+    #       This site verifies visitors with a short proof-of-work computation.
+    #       No personal data is collected.
+    #     starting: "Starting…"
+    #     computing_sha256: "Computing… {hashes} hashes"
+    #     computing_argon2id: "Computing a memory-hard proof…"
+    #     verifying: "Verifying…"
+    #     retry_button: "Try verification again"
   geo:
     enabled: false            # needs the geoip: databases above
     # Countries are ISO 3166-1 alpha-2 codes; ASNs are plain numbers.

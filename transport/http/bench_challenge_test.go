@@ -113,7 +113,7 @@ func BenchmarkChallengeRenderTemplate(b *testing.B) {
 	}
 	for _, noScript := range []bool{false, true} {
 		b.Run(fmt.Sprintf("nojs=%t", noScript), func(b *testing.B) {
-			data := &challengeData{
+			data := &web.ChallengeTemplateData{
 				JSON:           template.JS(payload),
 				NoScript:       noScript,
 				RefreshSeconds: 6,
@@ -130,7 +130,7 @@ func BenchmarkChallengeRenderTemplate(b *testing.B) {
 }
 
 func BenchmarkChallengeRenderCompiled(b *testing.B) {
-	renderer := newChallengeRenderer()
+	renderer := web.DefaultChallengePage()
 	payload := []byte(`{"challenge_id":"01234567-89ab-4def-8123-456789abcdef","challenge":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","difficulty_bits":16,"pass_url":"/__guardian/pass"}`)
 	b.ReportAllocs()
 	for b.Loop() {
@@ -141,7 +141,7 @@ func BenchmarkChallengeRenderCompiled(b *testing.B) {
 }
 
 func BenchmarkChallengeRenderCompiledNoJS(b *testing.B) {
-	renderer := newChallengeRenderer()
+	renderer := web.DefaultChallengePage()
 	payload := []byte(`{"challenge_id":"01234567-89ab-4def-8123-456789abcdef","challenge":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","difficulty_bits":16,"pass_url":"/__guardian/pass"}`)
 	b.ReportAllocs()
 	for b.Loop() {
@@ -154,7 +154,25 @@ func BenchmarkChallengeRenderCompiledNoJS(b *testing.B) {
 // BenchmarkChallengeRenderEncoded includes the response JSON construction
 // that the prebuilt-payload renderer benchmarks deliberately exclude.
 func BenchmarkChallengeRenderEncoded(b *testing.B) {
-	renderer := newChallengeRenderer()
+	benchmarkChallengeRenderEncoded(b, web.DefaultChallengePage())
+}
+
+func BenchmarkChallengeRenderEncodedCustom(b *testing.B) {
+	renderer, err := web.CompileChallengePage(web.ChallengePresentation{
+		Text: web.ChallengeText{
+			Heading:         "Checking your sign-in…",
+			ComputingSHA256: "Computing… {hashes} hashes",
+		},
+		HideProgressBar: true,
+	})
+	if err != nil {
+		b.Fatal(err)
+	}
+	benchmarkChallengeRenderEncoded(b, renderer)
+}
+
+func benchmarkChallengeRenderEncoded(b *testing.B, renderer *web.ChallengePage) {
+	b.Helper()
 	data := &challengePayload{
 		ChallengeID: "01234567-89ab-4def-8123-456789abcdef",
 		Challenge:   "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
@@ -163,7 +181,7 @@ func BenchmarkChallengeRenderEncoded(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if err := renderer.RenderChallenge(io.Discard, data, false, ""); err != nil {
+		if err := renderer.RenderJSON(io.Discard, data, false, "", data.ChallengeID); err != nil {
 			b.Fatal(err)
 		}
 	}

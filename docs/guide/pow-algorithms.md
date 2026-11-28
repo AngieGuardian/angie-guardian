@@ -106,6 +106,41 @@ Each concurrent default verification needs roughly 32 MiB in addition to the
 normal service heap. Include `max_concurrent * memory_kib` plus headroom when
 setting `GOMEMLIMIT`, systemd `MemoryMax`, or a container memory limit.
 
+## Customize the challenge page
+
+Add this to a `guardian.yaml` with a `signing_key_file`. The progress bar is
+visible by default. This example hides it and changes the heading for
+`account.example.com`.
+
+```yaml
+defaults:
+  pow:
+    challenge_page:
+      show_progress_bar: true
+      text:
+        heading: "Checking your browser…"
+        description: "This check helps protect the site."
+        computing_sha256: "Checking your browser ({hashes} hashes)…"
+        verifying: "Checking the result…"
+
+domains:
+  account.example.com:
+    pow:
+      enabled: true
+      challenge_page:
+        show_progress_bar: false
+        text:
+          heading: "Checking your sign-in…"
+```
+
+`{hashes}` is optional. Paths inherit their domain's page. The footer,
+copyright, error messages, and JavaScript-disabled instructions use built-in
+wording. See the [configuration reference](/reference/configuration#challenge-page)
+for all editable labels.
+
+[Reload the configuration](/guide/configuration#hot-reload) to compile the
+updated page for new challenges.
+
 ## JavaScript-free fallback
 
 `noscript_fallback` is `false` by default and may be enabled in `defaults`, a

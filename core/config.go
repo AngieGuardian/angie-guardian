@@ -32,6 +32,7 @@ import (
 	"github.com/melroy89/angie-guardian/core/waf"
 	"github.com/melroy89/angie-guardian/internal/duration"
 	"github.com/melroy89/angie-guardian/internal/safefile"
+	"github.com/melroy89/angie-guardian/web"
 	"gopkg.in/yaml.v3"
 )
 
@@ -1007,9 +1008,10 @@ type PoWConfig struct {
 	// NoScriptRedemptionRateLimit bounds the deliberately work-free fallback
 	// before a token is minted. The challenge is authenticated first so its
 	// original URI can select a path-specific limit.
-	NoScriptRedemptionRateLimit Rate           `yaml:"noscript_redemption_rate_limit"`
-	NoScriptFallback            bool           `yaml:"noscript_fallback"`
-	Argon2ID                    Argon2IDConfig `yaml:"argon2id"`
+	NoScriptRedemptionRateLimit Rate                `yaml:"noscript_redemption_rate_limit"`
+	NoScriptFallback            bool                `yaml:"noscript_fallback"`
+	Argon2ID                    Argon2IDConfig      `yaml:"argon2id"`
+	ChallengePage               ChallengePageConfig `yaml:"challenge_page,omitempty"`
 	// RefuseUnchallengeable withholds a challenge from a request classified as
 	// unable to complete one (a declared subresource, which provably cannot run
 	// the interstitial, or a request whose destination is unrecognized or
@@ -1038,7 +1040,21 @@ type PoWConfig struct {
 	// or overload shedding. Empty is the disabled default.
 	HeaderExemptions []headerexempt.PredicateConfig `yaml:"header_exemptions"`
 
-	headerExemptionKey string
+	headerExemptionKey    string
+	compiledChallengePage *web.ChallengePage
+}
+
+// ChallengePageConfig customizes the main browser flow for a domain.
+type ChallengePageConfig struct {
+	ShowProgressBar *bool             `yaml:"show_progress_bar,omitempty"`
+	Text            web.ChallengeText `yaml:"text,omitempty"`
+}
+
+func (p *PoWConfig) CompiledChallengePage() *web.ChallengePage {
+	if p.compiledChallengePage != nil {
+		return p.compiledChallengePage
+	}
+	return web.DefaultChallengePage()
 }
 
 // Argon2IDConfig is a fixed-result proof: one Argon2id invocation, never a
@@ -1535,7 +1551,32 @@ func (c *Config) finalize() error {
 	if err := c.validateAttackDifficultyCap(); err != nil {
 		return err
 	}
-	return nil
+	return c.compileChallengePages()
+}
+
+// Compile once per distinct appearance in the new immutable configuration.
+func (c *Config) compileChallengePages() error {
+	pages := map[web.ChallengePresentation]*web.ChallengePage{
+		{}: web.DefaultChallengePage(),
+	}
+	return c.eachScope(func(label, _ string, dc *DomainConfig) error {
+		cfg := dc.PoW.ChallengePage
+		presentation := web.ChallengePresentation{
+			Text:            cfg.Text,
+			HideProgressBar: cfg.ShowProgressBar != nil && !*cfg.ShowProgressBar,
+		}
+		page := pages[presentation]
+		if page == nil {
+			var err error
+			page, err = web.CompileChallengePage(presentation)
+			if err != nil {
+				return fmt.Errorf("%s: pow.challenge_page: %w", label, err)
+			}
+			pages[presentation] = page
+		}
+		dc.PoW.compiledChallengePage = page
+		return nil
+	})
 }
 
 // ValidateSocketParent checks an existing Unix-socket parent without requiring
@@ -1751,6 +1792,16 @@ func (c *Config) resolvePaths(label string, dc *DomainConfig, inherited, own map
 			}
 			if yamlMappingHasPath(&node, "pow", "algorithm") || yamlMappingHasPath(&node, "pow", "argon2id") {
 				return fmt.Errorf("%s path %s: pow.algorithm and pow.argon2id are domain-scoped and cannot be overridden by a path", label, key)
+			}
+			// Decode the keys so YAML aliases and merges obey the same scope rule.
+			var pathFields struct {
+				PoW map[string]yaml.Node `yaml:"pow"`
+			}
+			if err := node.Decode(&pathFields); err != nil {
+				return fmt.Errorf("%s path %s: %w", label, key, err)
+			}
+			if _, exists := pathFields.PoW["challenge_page"]; exists {
+				return fmt.Errorf("%s path %s: pow.challenge_page is domain-scoped and cannot be overridden by a path", label, key)
 			}
 			inheritedRuleFiles := append([]string(nil), pc.WAF.Rules.Files...)
 			if err := decodeStrict(&node, pc); err != nil {

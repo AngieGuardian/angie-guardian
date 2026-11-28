@@ -57,6 +57,56 @@ func loadTestConfig(t *testing.T, yaml string) *Config {
 	return cfg
 }
 
+func TestChallengePagesShareCompiledOutput(t *testing.T) {
+	cfg := loadTestConfig(t, `
+defaults:
+  pow:
+    challenge_page:
+      show_progress_bar: false
+      text: {heading: Shared heading}
+  paths:
+    /wait:
+      pow: {noscript_fallback: true}
+domains:
+  inherited.example.com:
+  same.example.com:
+    pow:
+      challenge_page:
+        show_progress_bar: false
+  custom.example.com:
+    pow:
+      challenge_page:
+        text: {heading: Domain heading}
+`)
+	shared := cfg.Defaults.PoW.CompiledChallengePage()
+	for _, host := range []string{"inherited.example.com", "same.example.com", "other.example.com"} {
+		if page := cfg.ConfigFor(host, "/wait").PoW.CompiledChallengePage(); page != shared {
+			t.Errorf("%s did not reuse the shared page", host)
+		}
+	}
+	custom := cfg.DomainFor("custom.example.com").PoW.CompiledChallengePage()
+	if custom == shared || cfg.ConfigFor("custom.example.com", "/wait").PoW.CompiledChallengePage() != custom {
+		t.Fatal("path must inherit the domain's customised page")
+	}
+}
+
+func TestChallengePageRejectsPathOverrides(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "guardian.yaml")
+	if err := os.WriteFile(path, []byte(`
+domains:
+  example.com:
+    paths:
+      /private:
+        pow:
+          challenge_page: {show_progress_bar: false}
+`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadConfig(path); err == nil || !strings.Contains(err.Error(), "pow.challenge_page is domain-scoped") {
+		t.Fatalf("expected path scope error, got %v", err)
+	}
+}
+
 func TestDomainMerge(t *testing.T) {
 	cfg := loadTestConfig(t, testYAML)
 

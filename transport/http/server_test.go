@@ -652,6 +652,81 @@ func TestRedemptionRateLimitRetryAfterUsesFixedWindowBoundary(t *testing.T) {
 	}
 }
 
+func TestChallengePageReload(t *testing.T) {
+	ts, srv := testServerAndHandler(t, testYAML)
+	fetch := func(host, path string) string {
+		t.Helper()
+		resp := do(t, "GET", ts.URL+"/challenge", guardianHeaders(host, "198.51.100.28", path, "Mozilla/5.0"), nil)
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("challenge page status = %d", resp.StatusCode)
+		}
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(body)
+	}
+	if before := fetch("html.test", "/"); !strings.Contains(before, "Checking your browser…") {
+		t.Fatal("original challenge heading missing")
+	}
+	custom := `
+store: {backend: memory}
+signing_key_file: test-signing.key
+defaults:
+  pow:
+    enabled: true
+    challenge_page:
+      show_progress_bar: false
+      text:
+        heading: Shared heading
+        description: 'A < B & C > D'
+        starting: One moment
+        computing_sha256: 'Checked {hashes} hashes'
+        computing_argon2id: Working on Argon2id
+        verifying: '</script><script>unexpected()</script>'
+        retry_button: Check again
+domains:
+  html.test:
+    pow:
+      challenge_page:
+        show_progress_bar: true
+        text:
+          heading: Domain heading
+          verifying: ""
+    paths:
+      /wait:
+        pow: {noscript_fallback: true}
+`
+	if err := srv.engine.Reload(loadConfigFromYAML(t, custom)); err != nil {
+		t.Fatal(err)
+	}
+	builtIn := fetch("other.test", "/")
+	for _, fragment := range []string{
+		"<title>Shared heading</title>", "A &lt; B &amp; C &gt; D", "One moment",
+		"Checked {hashes} hashes", "Working on Argon2id", `\u003c/script\u003e`,
+		"Check again", "Protected by", "Melroy van den Berg", `role="status"`,
+	} {
+		if !strings.Contains(builtIn, fragment) {
+			t.Errorf("custom challenge page missing %q", fragment)
+		}
+	}
+	for _, fragment := range []string{`role="progressbar"`, "setProgress(", "Math.exp(", "<script>unexpected()"} {
+		if strings.Contains(builtIn, fragment) {
+			t.Errorf("hidden bar or unescaped text present: %q", fragment)
+		}
+	}
+	domain := fetch("html.test", "/wait")
+	for _, fragment := range []string{
+		"<h1>Domain heading</h1>", "A &lt; B &amp; C &gt; D", `role="progressbar"`,
+		`http-equiv="refresh"`, `"Verifying…"`,
+	} {
+		if !strings.Contains(domain, fragment) {
+			t.Errorf("domain challenge missing %q", fragment)
+		}
+	}
+}
+
 func TestChallengeAlgorithmSurvivesHotReload(t *testing.T) {
 	ts, srv := testServerAndHandler(t, testYAML)
 	ip, ua := "198.51.100.28", "Mozilla/5.0"

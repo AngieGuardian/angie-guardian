@@ -309,9 +309,29 @@ the security and capacity trade-offs.
 | `pow.header_exemptions` | list | `[]` | Opt-in header predicates that classify a request as exempt from PoW only. See [Header-based PoW exemptions](#header-based-pow-exemptions). Sidecar only. |
 | `pow.noscript_redemption_rate_limit` | rate | `6/min` | Independent pre-redemption cap for the work-free fallback, per host+IP and, with an ASN database, per host+ASN. Defaults/domain/path scoped: redemption authenticates the challenge's stored original URI and resolves its path overlay before applying the limit. Counters remain keyed by host and client identity, not path, so rotating paths does not multiply the budget. It never replaces front-door/global rate limiting. |
 | `pow.noscript_fallback` | bool | `false` | Serve a fallback for clients without JavaScript or the Worker/WASM support required by the configured algorithm. It substitutes a minimum five-second wait for work and is strictly weaker. Defaults/domain/path scoped; leave it `false` unless this accessibility trade-off is deliberate. |
+| `pow.challenge_page` | mapping | built-in page | Customize the main browser challenge in `defaults` or under a domain. Paths inherit the domain's page. A path-level override is a configuration error. |
 
 See [base_difficulty and max_difficulty](/guide/configuration#base-difficulty-and-max-difficulty)
 for which value fires when.
+
+#### Challenge page
+
+Set text as plain strings under `pow.challenge_page.text`. Omitted fields
+inherit. An empty string uses the built-in wording.
+
+| Key under `pow.challenge_page` | Default | What it controls |
+|---|---|---|
+| `show_progress_bar` | `true` | Show the progress bar. Status text remains visible when the bar is hidden. |
+| `text.heading` | Checking your browser… | Page heading and browser tab title. |
+| `text.description` | This site verifies visitors with a short proof-of-work computation. No personal data is collected. | Paragraph beneath the heading. |
+| `text.starting` | Starting… | Initial status before computation starts. |
+| `text.computing_sha256` | Computing… {hashes} hashes | SHA-256 status. In custom text, the optional `{hashes}` inserts the formatted count, starting at zero. |
+| `text.computing_argon2id` | Computing a memory-hard proof… | Argon2id status during computation. |
+| `text.verifying` | Verifying… | Status when the browser submits a proof. |
+| `text.retry_button` | Try verification again | Button shown when submitting a proof fails. |
+
+See [Customize the challenge page](/guide/pow-algorithms#customize-the-challenge-page)
+for examples.
 
 #### Header-based PoW exemptions
 

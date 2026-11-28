@@ -48,11 +48,14 @@ For a non-enforcing rollout, add `observe_only: true` to the anomaly settings,
 tune the thresholds from `guardian_anomaly_score`, then remove it or set it to
 `false`.
 
+See [Customize the challenge page](/guide/pow-algorithms#customize-the-challenge-page)
+for site-specific wording and progress-bar settings.
+
 ## Per-path overrides
 
 When a site and its machine endpoints share one host, a domain entry can scope
-any setting to a URI prefix with a `paths` map. The most specific key wins, and
-matching is against the percent-decoded path:
+supported settings to individual paths or prefixes with a `paths` map. The
+most specific key wins, and matching uses the percent-decoded path:
 
 ```yaml
 domains:
@@ -550,10 +553,10 @@ kill -HUP $(pidof guardiand)          # or: systemctl reload guardiand
 curl -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8072/admin/reload
 ```
 
-Domains, allow/denylists, thresholds, PoW difficulty and TTLs, WAF rules and
-model file sets, GeoIP databases, reputation feeds and `log_level` all apply
-immediately. Behavioural state survives the reload (active blocks, counters,
-issued/spent challenge records and bot verdicts live in the store; signed
+Domains, allow/denylists, thresholds, PoW difficulty, TTLs and challenge-page
+settings, WAF rules and model file sets, GeoIP databases, reputation feeds and
+`log_level` all apply immediately. Behavioural state survives the reload
+(active blocks, counters, issued/spent challenge records and bot verdicts live in the store; signed
 tokens remain client cookies), and a config that fails validation is rejected
 while the running config stays active, so a bad edit cannot take the daemon
 down.

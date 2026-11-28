@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Checking your browser…</title>
+<title>{{or .Text.Heading "Checking your browser…"}}</title>
 {{if .NoScript}}<noscript><meta http-equiv="refresh" content="{{.RefreshSeconds}};url={{.NoJSURL}}"></noscript>{{end}}
 <style>
   body { font-family: system-ui, sans-serif; display: flex; align-items: center;
@@ -34,15 +34,15 @@
 </head>
 <body>
 <main>
-  <div class="bar" role="progressbar" aria-label="Verification progress"
+{{if not .HideProgressBar}}  <div class="bar" role="progressbar" aria-label="Verification progress"
        aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar">
     <i id="fill"></i>
   </div>
-  <h1>Checking your browser…</h1>
-  <p>This site verifies visitors with a short proof-of-work computation.
-     No personal data is collected.</p>
-  <p id="status" role="status">Starting…</p>
-  <button id="retry" type="button">Try verification again</button>
+{{end}}  <h1>{{or .Text.Heading "Checking your browser…"}}</h1>
+  <p>{{if .Text.Description}}{{.Text.Description}}{{else}}This site verifies visitors with a short proof-of-work computation.
+     No personal data is collected.{{end}}</p>
+  <p id="status" role="status">{{or .Text.Starting "Starting…"}}</p>
+  <button id="retry" type="button">{{or .Text.RetryButton "Try verification again"}}</button>
   <noscript>
     {{if .NoScript}}
     <p>JavaScript is disabled. You will be let through automatically in
@@ -63,7 +63,7 @@
   const data = JSON.parse(document.getElementById("guardian-data").textContent);
   const status = document.getElementById("status");
   const retry = document.getElementById("retry");
-  const bar = document.getElementById("bar");
+{{if not .HideProgressBar}}  const bar = document.getElementById("bar");
   const fill = document.getElementById("fill");
   // Expected hashes for this difficulty (one per required leading zero bit).
   // Progress is probabilistic: the odds the puzzle is solved by `tried`
@@ -75,7 +75,7 @@
     bar.setAttribute("aria-valuenow", Math.round(pct));
   };
 
-  // The solver runs a pure-JS SHA-256 rather than crypto.subtle.digest: a
+{{end}}  // The solver runs a pure-JS SHA-256 rather than crypto.subtle.digest: a
   // synchronous call is ~7x faster than an awaited WebCrypto round trip per
   // tiny message (narrowing the honest-browser vs native-bot cost gap), and
   // it also works on plain-http origins where crypto.subtle is unavailable.
@@ -171,14 +171,14 @@
     if (!solution || redeeming) return;
     redeeming = true;
     retry.style.display = "none";
-    setProgress(100);
-    const body = {
+{{if not .HideProgressBar}}    setProgress(100);
+{{end}}    const body = {
       challenge_id: data.challenge_id,
       elapsed_ms: Math.round(performance.now() - started),
     };
     body[solution.kind] = solution.value;
     for (let attempt = 0; attempt < 8; attempt++) {
-      status.textContent = attempt ? "Verifier busy; retrying…" : "Verifying…";
+      status.textContent = attempt ? "Verifier busy; retrying…" : {{if .Text.Verifying}}{{.Text.Verifying}}{{else}}"Verifying…"{{end}};
       try {
         const resp = await fetch(data.pass_url, {
           method: "POST",
@@ -232,12 +232,12 @@
       fallbackOrFail();
       return;
     }
-    status.textContent = "Computing a memory-hard proof…";
-    setProgress(15);
-    try {
+    status.textContent = {{if .Text.ComputingArgon2ID}}{{.Text.ComputingArgon2ID}}{{else}}"Computing a memory-hard proof…"{{end}};
+{{if not .HideProgressBar}}    setProgress(15);
+{{end}}    try {
       const w = new Worker(data.worker_url);
       w.onmessage = (e) => {
-        if (e.data.proof) { setProgress(90); finish("proof", e.data.proof); return; }
+        if (e.data.proof) { {{if not .HideProgressBar}}setProgress(90); {{end}}finish("proof", e.data.proof); return; }
         status.textContent = "Solver error: " + (e.data.error || "unknown failure");
         fallbackOrFail();
       };
@@ -257,16 +257,19 @@
   }
 
   if (!window.Worker) { fallbackOrFail(); return; }
-  const expected = Math.pow(2, data.difficulty_bits);
-  const blobURL = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+{{if not .HideProgressBar}}  const expected = Math.pow(2, data.difficulty_bits);
+{{end}}{{if .Text.ComputingSHA256}}  const hashStatus = ({{.Text.ComputingSHA256}}).split("{hashes}");
+  const updateHashStatus = () => { status.textContent = hashStatus.join(total.toLocaleString()); };
+  updateHashStatus();
+{{end}}  const blobURL = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
   const threads = Math.min(navigator.hardwareConcurrency || 2, 8);
   for (let i = 0; i < threads; i++) {
     const w = new Worker(blobURL);
     w.onmessage = (e) => {
       if (e.data.nonce !== undefined) { finish("nonce", e.data.nonce); return; }
       total += e.data.tried;
-      setProgress(Math.min((1 - Math.exp(-total / expected)) * 100, 90));
-      status.textContent = "Computing… " + total.toLocaleString() + " hashes";
+{{if not .HideProgressBar}}      setProgress(Math.min((1 - Math.exp(-total / expected)) * 100, 90));
+{{end}}      {{if .Text.ComputingSHA256}}updateHashStatus(){{else}}status.textContent = "Computing… " + total.toLocaleString() + " hashes"{{end}};
     };
     w.onerror = fallbackOrFail;
     w.postMessage({ challenge: data.challenge, bits: data.difficulty_bits, start: i, stride: threads });
