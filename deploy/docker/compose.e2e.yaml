@@ -42,7 +42,7 @@ services:
       - "127.0.0.1:${GUARDIAN_BACKEND_PORT:-0}:8081"
 
   angie:
-    image: docker.angie.software/angie:1.12.1@sha256:c9b84be14a2a584891a1ef6678d44e6d7740127e6ceddc8f2f237491ff369ce0
+    image: docker.angie.software/angie:1.12.6@sha256:87b170fc57f8a8d8bb9573d5ef9fe2c2fa3f4a0a7b8fead65bcf39507e84cdda
     depends_on:
       guardiand:
         condition: service_healthy

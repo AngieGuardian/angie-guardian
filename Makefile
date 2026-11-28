@@ -107,7 +107,7 @@ bench-store:
 # summarized by the same code. It is deliberately not a go.mod dependency: this
 # target is manual, and a reporting tool has no business in the module graph of
 # a daemon.
-BENCHSTAT := golang.org/x/perf/cmd/benchstat@v0.0.0-20260709024250-82a0b07e230d
+BENCHSTAT := golang.org/x/perf/cmd/benchstat@v0.0.0-20261117185222-4febdb082b2c
 BENCH_HOT := ^Benchmark(Evaluate|ShedDecision|RecordEvent|VerifyToken|Issue|Auth|RequestContext|ChallengeIssue)
 BENCH_COUNT ?= 6
 BENCH_OUT ?= bench-current.txt

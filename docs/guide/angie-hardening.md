@@ -102,7 +102,7 @@ HTTP/2, and connection-limit modules; the reference image includes all three.
 
 ## Reference version and defaults
 
-The reference target is Angie 1.12.1, pinned by the multi-platform image digest
+The reference target is Angie 1.12.6, pinned by the multi-platform image digest
 in the Compose files. Later Angie releases may change server behavior; keep the
 image pinned until the profile has been validated against the replacement
 version.
@@ -196,7 +196,7 @@ upgrade.
 
 ## HTTP/3 boundary
 
-Angie 1.12.1 in the pinned image contains the HTTP/3 module. The reference
+Angie 1.12.6 in the pinned image contains the HTTP/3 module. The reference
 topology does not publish a UDP listener and therefore provides no runtime QUIC
 coverage. HTTP/3 production work must separately validate UDP admission, QUIC
 handshake/state limits, migration, 0-RTT policy, stream concurrency, and the

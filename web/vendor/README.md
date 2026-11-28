@@ -10,19 +10,19 @@ is fetched from the network at build or run time.
 ## chart.umd.min.js
 
 - **Library:** Chart.js
-- **Version:** 4.6.1
+- **Version:** 4.6.2
 - **Build:** UMD, minified (`dist/chart.umd.min.js`). The full UMD build
   auto-registers all controllers, scales, and elements, so the dashboard uses the
   global `window.Chart` directly with no `Chart.register(...)` calls.
 - **License:** MIT (c) Chart.js Contributors
 - **Upstream:** https://www.chartjs.org — source of the exact file is the npm
-  registry tarball `https://registry.npmjs.org/chart.js/-/chart.js-4.6.1.tgz`,
+  registry tarball `https://registry.npmjs.org/chart.js/-/chart.js-4.6.2.tgz`,
   path `package/dist/chart.umd.min.js`.
 - **Local edit:** the trailing `//# sourceMappingURL=chart.umd.min.js.map` comment
   was removed so the browser never requests a `.map` we do not serve. No other
   change.
 - **SHA-256 (of the committed file, post-edit):**
-  `c17f2ce49fb9c71ef7fb39c03f868804ac5ab34730149976eebe6b7f807bef0c`
+  `2c8bf8979f811bda58120aa42780f8539a45e63b5c2dcf826c735e9e41f713a5`
 
 Verify the committed blob at any time with:
 
@@ -53,45 +53,30 @@ Subresource Integrity), letting a reviewer confirm the blob was not tampered.
 - **SHA-256 (of the committed file, post-edit):**
   `b97d16a78122c6851e488d1e680479bfa4472b0f3beec21a992df09d97d3080e`
 
-It declares a peer dependency on `chart.js ^4.1.0` (satisfied by the 4.6.1
+It declares a peer dependency on `chart.js ^4.1.0` (satisfied by the 4.6.2
 above) and reads the `Chart` global at load time, so its `<script>` tag **must**
 come after `chart.umd.min.js`. Like the full Chart.js UMD build, it
 self-registers its controllers, scales and elements, so the dashboard needs no
 `Chart.register(...)` call.
 
-## hammer.min.js
-
-- **Library:** Hammer.js (touch gesture recognition used by chartjs-plugin-zoom)
-- **Version:** 2.0.8
-- **Build:** Minified UMD (`hammer.min.js`).
-- **License:** MIT (c) 2011-2014 Jorik Tangelder / Eight Media
-- **Upstream:** https://hammerjs.github.io — source of the exact file is the npm
-  registry tarball `https://registry.npmjs.org/hammerjs/-/hammerjs-2.0.8.tgz`,
-  path `package/hammer.min.js`.
-- **Local edit:** the trailing `sourceMappingURL` comment was removed so the
-  browser never requests a map we do not serve. No other change.
-- **SHA-256 (of the committed file, post-edit):**
-  `48a49126467354ca90ce115e82149652c0ad5289f8d8651ce200d693dd78943c`
-
 ## chartjs-plugin-zoom.min.js
 
 - **Library:** chartjs-plugin-zoom (wheel/pinch zoom and pointer pan for Chart.js)
-- **Version:** 2.2.0
+- **Version:** 3.0.2
 - **Build:** Minified UMD (`dist/chartjs-plugin-zoom.min.js`).
-- **License:** MIT (c) 2013-2021 chartjs-plugin-zoom contributors
+- **License:** MIT (c) 2013-present chartjs-plugin-zoom contributors
 - **Upstream:** https://www.chartjs.org/chartjs-plugin-zoom/ — source of the
   exact file is the npm registry tarball
-  `https://registry.npmjs.org/chartjs-plugin-zoom/-/chartjs-plugin-zoom-2.2.0.tgz`,
+  `https://registry.npmjs.org/chartjs-plugin-zoom/-/chartjs-plugin-zoom-3.0.2.tgz`,
   path `package/dist/chartjs-plugin-zoom.min.js`.
 - **Local edit:** no change (the published minified file has no source-map
   reference).
 - **SHA-256 (of the committed file):**
-  `e4a088e5bab93be6ee47c939eeb9ebaa80e0b39156d4bdfd1af9c844be81b6c4`
+  `2c5f06cd6d790f7c2a61ecb16ed1c433be7e7898ce8c74ed784e0e2dc7de6489`
 
-The UMD bundle reads both `Chart` and `Hammer` globals, so it must load after
-Chart.js and Hammer.js. Its standard pan/zoom handlers expect Cartesian
-min/max scales; the dashboard supplies projection-specific handlers for the
-chartjs-chart-geo map.
+The UMD bundle reads the `Chart` global, so it must load after Chart.js.
+Its standard pan/zoom handlers expect Cartesian min/max scales. The dashboard
+supplies projection-specific handlers for the chartjs-chart-geo map.
 
 ## countries-110m.json
 
@@ -122,7 +107,6 @@ dashboard lists the remainder beside the map rather than dropping them.
 2. Extract the vendored path to `web/vendor/`:
    - chart.js: `package/dist/chart.umd.min.js` → `chart.umd.min.js`
    - chartjs-chart-geo: `package/build/index.umd.min.js` → `chart-geo.umd.min.js`
-   - Hammer.js: `package/hammer.min.js` → `hammer.min.js`
    - chartjs-plugin-zoom: `package/dist/chartjs-plugin-zoom.min.js` →
      `chartjs-plugin-zoom.min.js`
    - world-atlas: `package/countries-110m.json` → `countries-110m.json`

@@ -97,7 +97,6 @@ type dashboardAsset struct {
 var dashboardAssets = map[string]struct{ path, contentType string }{
 	"/admin/chart.umd.min.js":           {"vendor/chart.umd.min.js", "text/javascript; charset=utf-8"},
 	"/admin/chart-geo.umd.min.js":       {"vendor/chart-geo.umd.min.js", "text/javascript; charset=utf-8"},
-	"/admin/hammer.min.js":              {"vendor/hammer.min.js", "text/javascript; charset=utf-8"},
 	"/admin/chartjs-plugin-zoom.min.js": {"vendor/chartjs-plugin-zoom.min.js", "text/javascript; charset=utf-8"},
 	"/admin/countries-110m.json":        {"vendor/countries-110m.json", "application/json; charset=utf-8"},
 }

@@ -137,26 +137,16 @@ func TestChartGeoEmbedded(t *testing.T) {
 	}
 }
 
-// TestChartZoomEmbedded guards the map interaction pair. The zoom UMD build
-// expects Hammer as a global at load time, so both blobs are required and their
-// order in dashboard.html is part of the runtime contract.
+// TestChartZoomEmbedded checks that the dashboard loads the zoom plugin after Chart.js.
 func TestChartZoomEmbedded(t *testing.T) {
-	hammer, err := web.FS.ReadFile("vendor/hammer.min.js")
-	if err != nil {
-		t.Fatalf("hammer.min.js not embedded: %v", err)
-	}
-	if len(hammer) < 15_000 || !bytes.Contains(hammer[:256], []byte("Hammer.JS")) {
-		t.Errorf("hammer.min.js is wrong or truncated: %d bytes", len(hammer))
-	}
-
 	zoom, err := web.FS.ReadFile("vendor/chartjs-plugin-zoom.min.js")
 	if err != nil {
 		t.Fatalf("chartjs-plugin-zoom.min.js not embedded: %v", err)
 	}
-	if len(zoom) < 10_000 || !bytes.Contains(zoom[:256], []byte("chartjs-plugin-zoom v2.2.0")) {
+	if len(zoom) < 10_000 || !bytes.Contains(zoom[:256], []byte("chartjs-plugin-zoom v3.0.2")) {
 		t.Errorf("chartjs-plugin-zoom.min.js is wrong or truncated: %d bytes", len(zoom))
 	}
-	if bytes.Contains(hammer, []byte("sourceMappingURL")) || bytes.Contains(zoom, []byte("sourceMappingURL")) {
+	if bytes.Contains(zoom, []byte("sourceMappingURL")) {
 		t.Error("zoom dependency carries a sourceMappingURL; browser would request an unserved map")
 	}
 
@@ -165,7 +155,7 @@ func TestChartZoomEmbedded(t *testing.T) {
 		t.Fatalf("dashboard.html not embedded: %v", err)
 	}
 	ordered := []string{
-		"chart.umd.min.js", "chart-geo.umd.min.js", "hammer.min.js",
+		"chart.umd.min.js", "chart-geo.umd.min.js",
 		"chartjs-plugin-zoom.min.js",
 	}
 	last := -1
@@ -193,7 +183,6 @@ func TestAssetsServedUnauthenticated(t *testing.T) {
 	for _, tc := range []struct{ route, contentType, needle string }{
 		{"/admin/chart.umd.min.js", "text/javascript; charset=utf-8", "Chart.js"},
 		{"/admin/chart-geo.umd.min.js", "text/javascript; charset=utf-8", "ChartGeo"},
-		{"/admin/hammer.min.js", "text/javascript; charset=utf-8", "Hammer.JS"},
 		{"/admin/chartjs-plugin-zoom.min.js", "text/javascript; charset=utf-8", "chartjs-plugin-zoom"},
 		{"/admin/countries-110m.json", "application/json; charset=utf-8", "Topology"},
 	} {

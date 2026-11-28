@@ -2,7 +2,7 @@
 // pinned PHC reference build loaded below; this file only marshals bytes.
 "use strict";
 
-importScripts("/__guardian/assets/argon2id-runtime-1b3aa08f6d118ad6.js");
+importScripts("/__guardian/assets/argon2id-runtime-ae12bf24fb72c4ac.js");
 
 let modulePromise;
 

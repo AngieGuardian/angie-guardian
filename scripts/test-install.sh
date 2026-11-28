@@ -44,6 +44,22 @@ if (
   exit 1
 fi
 
+assets="$test_dir/assets"
+mkdir "$assets"
+touch "$assets/argon2id-worker-db57362e2dddfb66.js"
+[[ "$(release_asset "$assets" argon2id-worker js)" == "$assets/argon2id-worker-db57362e2dddfb66.js" ]]
+mv "$assets/argon2id-worker-db57362e2dddfb66.js" "$assets/argon2id-worker-7f29b3775dcc35b0.js"
+[[ "$(release_asset "$assets" argon2id-worker js)" == "$assets/argon2id-worker-7f29b3775dcc35b0.js" ]]
+if (release_asset "$assets" argon2id-runtime js) 2>/dev/null; then
+  echo 'missing Argon2id runtime unexpectedly accepted' >&2
+  exit 1
+fi
+touch "$assets/argon2id-worker-db57362e2dddfb66.js"
+if (release_asset "$assets" argon2id-worker js) 2>/dev/null; then
+  echo 'multiple Argon2id workers unexpectedly accepted' >&2
+  exit 1
+fi
+
 unit_source="$test_dir/guardiand.service"
 unit_destination="$test_dir/system/guardiand.service"
 printf '%s\n' '[Service]' >"$unit_source"

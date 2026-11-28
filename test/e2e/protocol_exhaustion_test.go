@@ -70,7 +70,7 @@ func TestAngieHardeningTarget(t *testing.T) {
 		{
 			name: "version and modules",
 			cmd:  []string{"angie", "-V"},
-			want: []string{"Angie version: Angie/1.12.1", "--with-http_ssl_module", "--with-http_v2_module", "--with-http_v3_module"},
+			want: []string{"Angie version: Angie/1.12.6", "--with-http_ssl_module", "--with-http_v2_module", "--with-http_v3_module"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

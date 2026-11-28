@@ -5,8 +5,8 @@
 # immune to a re-tagged or poisoned upstream image. To bump: pull the tag,
 # read `docker inspect --format '{{index .RepoDigests 0}}' <image>`, and paste
 # the new digest here (keep the human-readable tag in the comment).
-# golang:1.27.3-trixie
-FROM golang@sha256:fbb7ae40b62ff8afe31662df570d39b4f5052ac32b90dae8e60d7657a20a74f4 AS build
+# golang:1.27.4-trixie
+FROM golang@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee AS build
 # Version string stamped into the binary; the docker-release CI job passes the
 # release tag, a local build defaults to "docker".
 ARG VERSION=docker
@@ -22,7 +22,7 @@ RUN CGO_ENABLED=0 go build -ldflags "-X main.version=${VERSION}" -o /out/guardia
 RUN mkdir -p /seed/var/lib/guardian /seed/etc/guardian/keys
 
 # gcr.io/distroless/static-debian12:nonroot
-FROM gcr.io/distroless/static-debian12@sha256:b7bb25d9f7c31d2bdd1982feb4dafcaf137703c7075dbe2febb41c24212b946f
+FROM gcr.io/distroless/static-debian12@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 LABEL org.opencontainers.image.source="https://github.com/AngieGuardian/angie-guardian"
 LABEL org.opencontainers.image.description="WAF and proof-of-work bot firewall for Angie"
 LABEL org.opencontainers.image.licenses="AGPL-3.0-or-later"

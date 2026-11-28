@@ -104,7 +104,7 @@ rules directly from that directory.
 
 Source builds are for contributors or operators who intentionally need a
 custom build. They require a repository checkout and the Go toolchain selected
-by `go.mod` (currently Go 1.27.3):
+by `go.mod` (currently Go 1.27.4):
 
 ```sh
 git clone https://github.com/AngieGuardian/angie-guardian.git
@@ -155,9 +155,8 @@ be present before reloading the vhost:
 
 ```sh
 sudo install -d -m755 /usr/share/guardian/assets
-sudo install -m644 assets/argon2id-worker-db57362e2dddfb66.js \
-  assets/argon2id-runtime-1b3aa08f6d118ad6.js \
-  assets/argon2id-4507b469b9b103a5.wasm /usr/share/guardian/assets/
+sudo install -m644 assets/argon2id-worker-*.js \
+  assets/argon2id-runtime-*.js assets/argon2id-*.wasm /usr/share/guardian/assets/
 ```
 
 For a source checkout, use `web/vendor/guardian-argon2/` in place of

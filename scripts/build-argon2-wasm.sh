@@ -4,13 +4,13 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source_dir="$repo_root/web/argon2-reference"
 asset_dir="$repo_root/web/vendor/guardian-argon2"
-image='emscripten/emsdk:4.0.10@sha256:90b757eb11fa9a0e3ce4d2d9f76d932a56018e4accc37b5a28b2783751e60eb7'
-runtime_name=argon2id-runtime-1b3aa08f6d118ad6.js
-wasm_name=argon2id-4507b469b9b103a5.wasm
-worker_name=argon2id-worker-db57362e2dddfb66.js
-runtime_sha=1b3aa08f6d118ad69a81bfce34d2d24ab0f80f5111542cbae3382b279b3291f9
-wasm_sha=4507b469b9b103a58ed72905a306b1dab90dd07235c4f9b05e818ee77a300865
-worker_sha=db57362e2dddfb6604b942ff3108619cc18d332368b6bdbcd00fd23738d6c29b
+image='emscripten/emsdk:7.0.1@sha256:73aece2e0ab748487945ad117b79fc4d277e9f656e54fc800a9b1a0a6562715b'
+runtime_name=argon2id-runtime-ae12bf24fb72c4ac.js
+wasm_name=argon2id-cb989261df1c305d.wasm
+worker_name=argon2id-worker-7f29b3775dcc35b0.js
+runtime_sha=ae12bf24fb72c4ac7eaa8524c1fb399f913f4ef83b65078b289bd3aaceac0316
+wasm_sha=cb989261df1c305d43064e583be4e02b6a4972e285bea6130ebb743b12c982d6
+worker_sha=7f29b3775dcc35b091ca2f6ced746f5db96fdb8991a6c1c345becf198b458427
 
 tmp_dir=$(mktemp -d)
 trap 'rm -rf -- "$tmp_dir"' EXIT

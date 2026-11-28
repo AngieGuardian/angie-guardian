@@ -35,8 +35,8 @@ import (
 const PassPath = "/__guardian/pass"
 
 const (
-	argonWorkerURL = "/__guardian/assets/argon2id-worker-db57362e2dddfb66.js"
-	argonWASMURL   = "/__guardian/assets/argon2id-4507b469b9b103a5.wasm"
+	argonWorkerURL = "/__guardian/assets/argon2id-worker-7f29b3775dcc35b0.js"
+	argonWASMURL   = "/__guardian/assets/argon2id-cb989261df1c305d.wasm"
 )
 
 // The X-Guardian-* header names the glue sets, spelled in canonical MIME form

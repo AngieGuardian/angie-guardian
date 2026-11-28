@@ -26,7 +26,7 @@ func TestGuardianBaselineControlPlaneAdmission(t *testing.T) {
 	}{
 		{"challenge", http.MethodGet, "/baseline-challenge", ""},
 		{"pass", http.MethodPost, "/__guardian/pass", `{}`},
-		{"assets", http.MethodGet, "/__guardian/assets/argon2id-worker-db57362e2dddfb66.js", ""},
+		{"assets", http.MethodGet, "/__guardian/assets/argon2id-worker-7f29b3775dcc35b0.js", ""},
 	}
 
 	for _, tt := range tests {

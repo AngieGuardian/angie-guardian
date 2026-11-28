@@ -1000,9 +1000,6 @@
 <!-- Map module: reads the Chart global at load, so it must come after Chart.js.
      Self-registers its controllers and scales, and re-exports topojson. -->
 <script src="chart-geo.umd.min.js"></script>
-<!-- chartjs-plugin-zoom's UMD build expects Hammer to exist globally. Keep both
-     local so the dashboard remains usable in an air-gapped deployment. -->
-<script src="hammer.min.js"></script>
 <script src="chartjs-plugin-zoom.min.js"></script>
 <script>
 (() => {

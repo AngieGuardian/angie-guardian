@@ -167,6 +167,12 @@ func TestCrawlerShedUnknownAndSpoofPolicies(t *testing.T) {
 						want = ShedPass
 					}
 				}
+				// Drain the store work queued by token redemption before measuring the shed path.
+				flushCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+				defer cancel()
+				if err := e.pow.FlushCounters(flushCtx); err != nil {
+					t.Fatalf("flush setup counters: %v", err)
+				}
 				before, dns := ops.calls.Load(), resolver.calls.Load()
 				wantReason := "admission:max_inflight"
 				if want == ShedPass {

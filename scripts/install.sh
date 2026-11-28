@@ -131,12 +131,26 @@ install_trainer() {
   install -D -m 0755 "$package_dir/guardian-train" "$install_dir/guardian-train"
 }
 
+release_asset() {
+  local directory="$1" prefix="$2" extension="$3" asset hash
+  local -a matches=("$directory/$prefix"-*."$extension")
+  [[ ${#matches[@]} -eq 1 && -f "${matches[0]}" ]] ||
+    error "release archive must contain one ${prefix}.${extension} asset"
+  asset="${matches[0]}"
+  hash="${asset##*/}"
+  hash="${hash#"$prefix"-}"
+  hash="${hash%."$extension"}"
+  [[ "$hash" =~ ^[0-9a-f]{16}$ ]] || error "invalid asset filename: ${asset##*/}"
+  printf '%s\n' "$asset"
+}
+
 main() {
   require_root
   require_platform
   install_dependencies
 
   local arch version archive package_dir validation_output was_active=false
+  local argon_worker argon_runtime argon_wasm
   arch="$(detect_architecture)"
   work_dir="$(mktemp -d)"
   trap cleanup EXIT
@@ -162,9 +176,9 @@ main() {
   [[ -f "$package_dir/deploy/angie-json-log.conf" ]] || error 'release archive does not contain the Angie JSON log snippet'
   [[ -f "$package_dir/deploy/angie-hardening-http.conf" ]] || error 'release archive does not contain the Angie hardening http-scope snippet'
   [[ -f "$package_dir/deploy/angie-hardening-server.conf" ]] || error 'release archive does not contain the Angie hardening server-scope snippet'
-  [[ -f "$package_dir/assets/argon2id-worker-db57362e2dddfb66.js" ]] || error 'release archive does not contain Argon2id worker asset'
-  [[ -f "$package_dir/assets/argon2id-runtime-1b3aa08f6d118ad6.js" ]] || error 'release archive does not contain Argon2id runtime asset'
-  [[ -f "$package_dir/assets/argon2id-4507b469b9b103a5.wasm" ]] || error 'release archive does not contain Argon2id WASM asset'
+  argon_worker="$(release_asset "$package_dir/assets" argon2id-worker js)"
+  argon_runtime="$(release_asset "$package_dir/assets" argon2id-runtime js)"
+  argon_wasm="$(release_asset "$package_dir/assets" argon2id wasm)"
 
   getent group guardian >/dev/null || groupadd --system guardian
   id guardian >/dev/null 2>&1 || useradd --system --gid guardian --home-dir "$STATE_DIR" --shell /usr/sbin/nologin guardian
@@ -195,9 +209,7 @@ main() {
   install_preserving_local "$package_dir/deploy/angie-hardening-http.conf" "$ANGIE_DIR/angie-hardening-http.conf" 0644
   install_preserving_local "$package_dir/deploy/angie-hardening-server.conf" "$ANGIE_DIR/angie-hardening-server.conf" 0644
   install -d -m 0755 /usr/share/guardian/assets
-  install -m 0644 "$package_dir/assets/argon2id-worker-db57362e2dddfb66.js" /usr/share/guardian/assets/
-  install -m 0644 "$package_dir/assets/argon2id-runtime-1b3aa08f6d118ad6.js" /usr/share/guardian/assets/
-  install -m 0644 "$package_dir/assets/argon2id-4507b469b9b103a5.wasm" /usr/share/guardian/assets/
+  install -m 0644 "$argon_worker" "$argon_runtime" "$argon_wasm" /usr/share/guardian/assets/
   if systemctl is-active --quiet "$SERVICE_NAME"; then
     was_active=true
   fi

@@ -367,7 +367,7 @@ http {
 	}
 	ctr, err := testcontainers.GenericContainer(context.Background(), testcontainers.GenericContainerRequest{
 		ContainerRequest: testcontainers.ContainerRequest{
-			Image:        "docker.angie.software/angie:1.12.1@sha256:c9b84be14a2a584891a1ef6678d44e6d7740127e6ceddc8f2f237491ff369ce0",
+			Image:        "docker.angie.software/angie:1.12.6@sha256:87b170fc57f8a8d8bb9573d5ef9fe2c2fa3f4a0a7b8fead65bcf39507e84cdda",
 			ExposedPorts: []string{"80/tcp"}, Files: files,
 			WaitingFor: wait.ForHTTP("/ready").WithPort("80/tcp"),
 		}, Started: true,

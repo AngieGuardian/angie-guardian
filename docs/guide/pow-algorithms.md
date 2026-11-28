@@ -137,7 +137,7 @@ third-party GitHub wrapper.
 
 The solver uses the official `P-H-C/phc-winner-argon2` C reference source pinned
 to commit `f57e61e19229e23c4445b85494dbf7c07de721cb`, compiled with the pinned
-Emscripten 4.0.10 image. The generated WASM is 23,672 bytes. CI rebuilds it
+Emscripten 7.0.1 image. The generated WASM is 22,804 bytes. CI rebuilds it
 byte-for-byte and rejects a WASM artifact above 300 KiB. Content-addressed JS
 and WASM responses carry:
 
