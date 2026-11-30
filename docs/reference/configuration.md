@@ -570,16 +570,15 @@ security reason. Routine allows remain outside the recent-decision ring.
 
 ### verified_bots
 
-Verifies the source address as well as the User-Agent. Reverse-DNS presets
-check the PTR hostname against the crawler’s published domains and resolve
-it back to the original IP. Address-list presets check background snapshots
-of published IP ranges or, for KagiBot, addresses from published hostnames.
+`verified_bots` lets selected crawlers skip proof of work once Guardian
+verifies their identity. WAF rules, bans, and other deny rules still apply.
+Set it on each public site you want crawled. Settings under `defaults` apply
+across hosts unless overridden.
 
-A confirmed identity grants a **PoW exemption**. Existing bans, honeypots,
-WAF deny/block rules, GeoIP/reputation denies and anomaly denies still apply. Verified identity is
-not authorization for every vhost, so configure `verified_bots` per domain
-(the public HTML sites you want crawled) rather than in `defaults`, where an
-API host, a static-assets host and every unknown host would inherit it.
+Guardian checks both the User-Agent and source IP. Reverse-DNS presets check
+the PTR hostname against the crawler’s published domains and confirm that it
+resolves back to the source IP. Address-list presets use snapshots of published
+IP ranges or, for KagiBot, IPs resolved from published hostnames.
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -594,17 +593,16 @@ Built-in presets (need only `name`): `googlebot`, `google-special`,
 `qwantbot`, `mojeekbot`, `kagibot`, `marginalia`, `yahoo-slurp`, `sogou`,
 `yeti`, `seznambot`, `googleother`, `amzn-searchbot`, `amazonbot`,
 `arquivo-pt`, `ccbot`, `wikimedia-citoid`, `barkrowler`, `ahrefsbot`, and `lumar`.
-See [crawler purposes and verification sources](/guide/bots-ip-intel#search-crawlers-verified-bots-not-allowlist-uas).
-The three DNS timing settings apply to forward-confirmed reverse DNS verification.
 
-Google's crawler categories are kept apart on purpose. `googlebot` verifies
-under `googlebot.com` only (the published domain for common crawlers, i.e.
-everything with a Googlebot UA). `google-special` covers the special-case
-crawlers (AdsBot, Mediapartners-Google, APIs-Google) under `google.com`;
-enable it if you run Google Ads. User-triggered fetchers (Feedfetcher,
-Read-Aloud, Apps Script) are deliberately not a preset, because third
-parties can aim them at any site on demand; add a custom bot entry if you
-really want them allowlisted.
+The three DNS timing settings apply to forward-confirmed reverse DNS verification.
+See [crawler purposes and verification sources](/guide/bots-ip-intel#search-crawlers-verified-bots-not-allowlist-uas).
+
+- `googlebot` covers the Googlebot family and verifies hostnames under
+  `googlebot.com`.
+- `google-special` covers `AdsBot-Google`, `Mediapartners-Google`, and
+  `APIs-Google` under `google.com`.
+- Use a custom entry if a user-triggered Google fetcher such as Feedfetcher,
+  Read-Aloud, or Apps Script needs a PoW exemption.
 
 ```yaml
 domains:
