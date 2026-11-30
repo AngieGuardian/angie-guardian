@@ -6,7 +6,7 @@ ASN, or IP reputation.
 ## Search crawlers {#search-crawlers-verified-bots-not-allowlist-uas}
 
 Search and SEO crawlers cannot solve browser challenges. Enable the presets
-you want on each public site:
+you want on each public site. This example enables six for `example.com`.
 
 ```yaml
 domains:
@@ -21,23 +21,19 @@ domains:
         - name: ahrefsbot
 ```
 
-Guardian checks the User-Agent and source address together. Googlebot and
-Bingbot use forward-confirmed reverse DNS. DuckDuckBot uses
-[DuckDuckGo's published IP list](https://duckduckgo.com/duckduckbot.json).
-Verified identity grants a PoW exemption. Denylists, active bans, honeypots,
-WAF denies, and GeoIP and reputation denies still apply.
-
-By default, `spoof_action: continue` sends an unverified request through
-normal policy without a crawler exemption. To reject definitive mismatches,
-set `spoof_action: deny` under `verified_bots`. This records a `bot_spoof` event
-on the normal request path. An unavailable verification source leaves the
-request unverified under either setting. Configure crawlers under
-`verified_bots`; User-Agent strings in `allowlist.uas` are forgeable.
-
-Enable other presets the same way:
+Guardian verifies a crawler using its User-Agent and source IP. Verified
+crawlers skip proof of work. WAF rules, bans, and other deny rules still apply.
+The table below lists every built-in preset:
 
 | Preset | Purpose | Source verification |
 | --- | --- | --- |
+| `googlebot` | Google Search | Reverse DNS under `googlebot.com` |
+| `bingbot` | Bing Search | Reverse DNS under `search.msn.com` |
+| `duckduckbot` | DuckDuckGo Search | [Published IP list](https://duckduckgo.com/duckduckbot.json) |
+| `google-special` | Google Ads and API crawlers | Reverse DNS under `google.com` |
+| `applebot` | Apple search services | Reverse DNS under `applebot.apple.com` |
+| `yandexbot` | Yandex crawlers | Reverse DNS under `yandex.ru`, `yandex.net`, or `yandex.com` |
+| `baiduspider` | Baidu Search | Reverse DNS under `baidu.com` or `baidu.jp` |
 | `qwantbot` | Qwant Search and News | Reverse DNS under `qwant.com` |
 | `mojeekbot` | Mojeek Search | Reverse DNS under `mojeek.com` |
 | `kagibot` | Kagi Search | A and AAAA lookups of [Kagi's published crawler names](https://kagi.com/bot) |
@@ -55,6 +51,12 @@ Enable other presets the same way:
 | `barkrowler` | Babbar SEO | [Reverse DNS under `babbar.eu`](https://www.babbar.tech/crawler) |
 | `ahrefsbot` | Ahrefs backlink index | [Reverse DNS under `ahrefs.com` or `ahrefs.net`](https://ahrefs.com/robot/) |
 | `lumar` | Lumar SEO site audits | [Published static and regional IP list](https://www.lumar.io/spdr/). Stealth crawls use a separate shared pool. |
+
+`spoof_action` defaults to `continue`, so unverified requests follow normal
+site policy. Set it to `deny` to reject a confirmed mismatch and record a
+`bot_spoof` event on the normal request path. If verification is unavailable,
+normal policy applies under either setting. Use `verified_bots` for crawlers.
+Anyone can copy a User-Agent listed in `allowlist.uas`.
 
 Lumar's User-Agent can also include `Googlebot`. Put `lumar` above `googlebot`
 in `bots` when enabling both so Guardian uses the Lumar address list for it.
