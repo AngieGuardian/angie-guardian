@@ -172,7 +172,7 @@ argon2_verifier:
 # preserves it across restarts. A new or unavailable URL feed stays empty until
 # its first successful fetch, so monitor it and start third-party feeds as
 # `challenge` before promoting them to `deny`.
-# To cache published crawler lists across restarts, uncomment only
+# To cache crawler address lists across restarts, uncomment only
 # `reputation:` and `cache_dir:`. A `feeds:` list is optional.
 # reputation:
 #   cache_dir: /var/lib/guardian/feeds
@@ -387,21 +387,22 @@ domains:
     # Verify the User-Agent and source IP on public sites you want crawled.
     # Googlebot and Bingbot use forward-confirmed reverse DNS. DuckDuckBot
     # uses an IP list refreshed in the background.
-    # Set reputation.cache_dir to keep published crawler lists across restarts.
+    # Set reputation.cache_dir to keep crawler address lists across restarts.
+    # More opt-in presets: https://angieguardian.org/reference/configuration#verified-bots
     # Verified crawlers skip PoW; WAF denies and active bans still apply.
     verified_bots:
       bots:
         - name: googlebot
         - name: bingbot
-        - name: duckduckbot   # uses DuckDuckGo’s published IP list
+        - name: duckduckbot   # uses DuckDuckGo's published IP list
         # googlebot verifies under googlebot.com ONLY (Google's common-crawler
         # PTR masks). Google's special-case crawlers (AdsBot, Mediapartners,
         # APIs-Google) verify under google.com via the google-special preset;
         # enable it if you run Google Ads:
         # - name: google-special
         #
-        # User-triggered fetchers (Feedfetcher etc.) are deliberately not a
-        # preset: third parties can aim them at your site on demand.
+        # Google's user-triggered fetchers, including Feedfetcher, require
+        # a custom entry if you want to grant them a PoW exemption.
         # Custom bots: give the UA needles and rDNS domains yourself.
         # - name: mybot
         #   uas: [ "MyBot/1.0" ]

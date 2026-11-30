@@ -84,7 +84,7 @@ argon2_verifier:
 #   asn_db: /var/lib/GeoIP/GeoLite2-ASN.mmdb
 
 # Global IP/CIDR reputation feeds; domains opt in with `reputation.enabled`.
-# To cache published crawler lists across restarts, uncomment only
+# To cache crawler address lists across restarts, uncomment only
 # `reputation:` and `cache_dir:`. A `feeds:` list is optional.
 # reputation:
 #   cache_dir: /var/lib/guardian/feeds
@@ -275,7 +275,8 @@ domains:
     pow: { enabled: true }
     # Verified crawlers receive a PoW exemption. A mismatch follows normal
     # policy unless spoof_action is explicitly set to deny.
-    # Set reputation.cache_dir to keep published crawler lists across restarts.
+    # Set reputation.cache_dir to keep crawler address lists across restarts.
+    # More opt-in presets: https://angieguardian.org/reference/configuration#verified-bots
     verified_bots:
       bots:
         - name: googlebot

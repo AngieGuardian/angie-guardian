@@ -77,11 +77,13 @@ retries on failure. A list can verify matching addresses for up to 48 hours.
 A miss is definitive only with a live list refreshed within 14 hours and with
 no later refresh error.
 
-KagiBot refreshes before the shortest DNS TTL expires. Both address-family
-queries must complete for each published hostname, with at least one public
-address per hostname. An empty answer for one family is valid. A temporary
-failure keeps the previous addresses usable until their original expiry.
-After expiry, all requests follow ordinary policy until DNS refreshes.
+Guardian schedules KagiBot refreshes before the shortest DNS TTL expires.
+Both address-family queries must complete for each published hostname, with at
+least one public address per hostname. An empty answer for one family is valid.
+A temporary failure keeps the previous addresses usable until their original
+expiry.
+Once the list expires, requests claiming to be KagiBot follow ordinary policy
+until a new list is available.
 
 Set top-level `reputation.cache_dir` to keep crawler address lists across
 restarts. You can omit `reputation.feeds` when caching only crawler lists.
@@ -91,8 +93,8 @@ reputation:
   cache_dir: /var/lib/guardian/feeds
 ```
 
-Guardian uses cached matches while it refreshes promptly after startup or a
-reload that inherits a disk-only snapshot.
+Guardian uses unexpired cached matches while it refreshes after startup or a
+reload that inherits a disk-only snapshot. A restart preserves the DNS expiry.
 
 Check **Crawler feeds** in the dashboard's **IP intelligence** panel or
 `GET /admin/intel` for usability, last successful refresh, and the latest error.

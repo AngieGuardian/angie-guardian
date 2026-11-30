@@ -521,9 +521,9 @@ learned frequencies and raw baseline values are never returned.
 The state of the IP-intelligence sources: which GeoIP databases are loaded
 (type, build date) and every reputation feed's entry count, last refresh,
 and last error. `crawler_sources` reports the background address lists for
-enabled presets that use them. Each entry shows the
-publisher URL, usability, prefix count, last successful refresh, and latest
-error if present. `loaded_from` is `url` for a live HTTPS fetch, `dns` for live
+enabled presets that use them. Each entry shows the publisher URL, usability,
+prefix count, last successful refresh, and latest error if present.
+`loaded_from` is `url` for a live HTTPS fetch, `dns` for live
 forward DNS, or `cache` for a disk snapshot. `usable: true` means matching
 addresses can be verified. A definitive miss requires a live list with no
 later refresh error. The limit is 14 hours since refresh for HTTPS lists and
