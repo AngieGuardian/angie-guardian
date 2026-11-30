@@ -211,17 +211,6 @@ func assertStoreConformance(t *testing.T, s Store, advance func(time.Duration), 
 				t.Fatal("fresh long-TTL key should be present")
 			}
 
-			// Expiry direction: a short TTL, then advance past it. 500ms is far
-			// larger than any plausible scheduling pause, so the "still there"
-			// window before advance() is not asserted on the short key.
-			if err := s.Set(ctx, "ttl", []byte("x"), shortTTL); err != nil {
-				t.Fatal(err)
-			}
-			advance(shortTTL + margin)
-			if _, ok, _ := s.Get(ctx, "ttl"); ok {
-				t.Fatal("expired key reported present")
-			}
-
 			// Delete is idempotent.
 			if err := s.Delete(ctx, "k"); err != nil {
 				t.Fatal(err)
@@ -233,23 +222,13 @@ func assertStoreConformance(t *testing.T, s Store, advance func(time.Duration), 
 				t.Fatal("deleted key reported present")
 			}
 
-			// Incr: starts at 1 and counts up within one long window (so a slow
-			// runner can't expire the counter mid-loop)...
+			// Incr starts at 1 and counts up within one long window.
 			for want := int64(1); want <= 3; want++ {
 				n, err := s.Incr(ctx, "ctr", time.Hour)
 				if err != nil || n != want {
 					t.Fatalf("incr = %d %v, want %d nil", n, err, want)
 				}
 			}
-			// ...and a separate short-lived counter restarts after its window.
-			if n, _ := s.Incr(ctx, "ctr2", shortTTL); n != 1 {
-				t.Fatalf("first incr = %d, want 1", n)
-			}
-			advance(shortTTL + margin)
-			if n, _ := s.Incr(ctx, "ctr2", time.Minute); n != 1 {
-				t.Fatalf("incr after expiry = %d, want 1", n)
-			}
-
 			// IncrBy: a fresh key starts at delta with the given TTL; an
 			// existing key adds delta and keeps its original expiry; and it
 			// composes with Incr (delta 1).
@@ -262,16 +241,6 @@ func assertStoreConformance(t *testing.T, s Store, advance func(time.Duration), 
 			if n, _ := s.Incr(ctx, "byctr", time.Hour); n != 9 {
 				t.Fatalf("Incr after IncrBy = %d, want 9", n)
 			}
-			// A fresh short-lived IncrBy counter restarts after its window,
-			// proving the fresh key got the TTL.
-			if n, _ := s.IncrBy(ctx, "byctr2", 4, shortTTL); n != 4 {
-				t.Fatalf("first short IncrBy = %d, want 4", n)
-			}
-			advance(shortTTL + margin)
-			if n, _ := s.IncrBy(ctx, "byctr2", 2, time.Minute); n != 2 {
-				t.Fatalf("IncrBy after expiry = %d, want 2 (window did not reset)", n)
-			}
-
 			// IncrByDeadline: the four atomic properties that keep a delayed
 			// per-window flush from polluting the next window. (3) creation at
 			// the deadline and (4) an expiry kept across a later one are timed,
@@ -516,12 +485,33 @@ func assertStoreConformance(t *testing.T, s Store, advance func(time.Duration), 
 					t.Fatal(err)
 				}
 			}
+			if err := s.Set(ctx, "scan:perm", []byte("3"), 0); err != nil {
+				t.Fatal(err)
+			}
+
+			// Independent expiry cases can share a wait. The live checks above
+			// use long TTLs so a slow write cannot expire their fixtures.
+			if err := s.Set(ctx, "ttl", []byte("x"), shortTTL); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := s.Incr(ctx, "ctr2", shortTTL); err != nil || n != 1 {
+				t.Fatalf("first short Incr = %d, %v; want 1, nil", n, err)
+			}
+			if n, err := s.IncrBy(ctx, "byctr2", 4, shortTTL); err != nil || n != 4 {
+				t.Fatalf("first short IncrBy = %d, %v; want 4, nil", n, err)
+			}
 			if err := s.Set(ctx, "scan:dead", []byte("gone"), shortTTL); err != nil {
 				t.Fatal(err)
 			}
 			advance(shortTTL + margin)
-			if err := s.Set(ctx, "scan:perm", []byte("3"), 0); err != nil {
-				t.Fatal(err)
+			if _, ok, err := s.Get(ctx, "ttl"); err != nil || ok {
+				t.Fatalf("expired key = present %t, %v; want false, nil", ok, err)
+			}
+			if n, err := s.Incr(ctx, "ctr2", time.Minute); err != nil || n != 1 {
+				t.Fatalf("Incr after expiry = %d, %v; want 1, nil", n, err)
+			}
+			if n, err := s.IncrBy(ctx, "byctr2", 2, time.Minute); err != nil || n != 2 {
+				t.Fatalf("IncrBy after expiry = %d, %v; want 2, nil", n, err)
 			}
 			kvs, err := s.Scan(ctx, "scan:")
 			if err != nil {

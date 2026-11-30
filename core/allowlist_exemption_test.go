@@ -5,6 +5,7 @@
 package core
 
 import (
+	"crypto/ed25519"
 	"fmt"
 	"log/slog"
 	"os"
@@ -26,6 +27,11 @@ func allowlistExemptionEngine(t *testing.T, enabled, scoring bool) *Engine {
 
 func allowlistExemptionEngineWithStore(t *testing.T, enabled, scoring bool, st store.Store) *Engine {
 	t.Helper()
+	return newAllowlistExemptionEngine(t, allowlistExemptionConfig(t, enabled, scoring), st)
+}
+
+func allowlistExemptionConfig(t *testing.T, enabled, scoring bool) *Config {
+	t.Helper()
 	rules := filepath.Join(t.TempDir(), "rules.yaml")
 	err := os.WriteFile(rules, []byte(`rules:
   - { id: challenge-first, action: challenge, keywords: [ "challenge" ] }
@@ -37,7 +43,7 @@ func allowlistExemptionEngineWithStore(t *testing.T, enabled, scoring bool, st s
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := loadTestConfig(t, fmt.Sprintf(`
+	return loadTestConfig(t, fmt.Sprintf(`
 store: { backend: memory }
 signing_key_file: test-signing.key
 defaults:
@@ -74,11 +80,13 @@ domains:
   lenient.test:
     verified_bots: { spoof_action: continue }
 `, enabled, rules, scoring))
+}
+
+func newAllowlistExemptionEngine(t *testing.T, cfg *Config, st store.Store) *Engine {
+	t.Helper()
 	t.Cleanup(func() { st.Close() })
-	key, err := pow.LoadOrCreateKey(filepath.Join(t.TempDir(), "key"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	var seed [ed25519.SeedSize]byte
+	key := ed25519.NewKeyFromSeed(seed[:])
 	e, err := NewEngine(cfg, st, pow.NewManager(key, st), slog.Default())
 	if err != nil {
 		t.Fatal(err)
@@ -187,6 +195,7 @@ func sourceReason(source string) string {
 
 func TestPoWExemptionEnforcementMatrix(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
+		cfg := allowlistExemptionConfig(t, enabled, true)
 		sources := []string{"ip", "ipv6", "ua", "path", "bot"}
 		if enabled {
 			sources = append(sources, "header")
@@ -207,7 +216,7 @@ func TestPoWExemptionEnforcementMatrix(t *testing.T) {
 				{"explicit allow remains terminal", "explicit-allow-secret", "waf:explicit-allow", false},
 			} {
 				t.Run(fmt.Sprintf("pow=%t/%s/%s", enabled, source, tc.name), func(t *testing.T) {
-					e := allowlistExemptionEngine(t, enabled, true)
+					e := newAllowlistExemptionEngine(t, cfg, store.NewMemory())
 					r := sourceRequest(source, tc.suffix)
 					r.Method = "POST"
 					r.Unchallengeable = true
