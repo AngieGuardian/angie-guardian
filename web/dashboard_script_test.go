@@ -92,6 +92,34 @@ func TestDashboardDeepLinkWaitsForInitialRender(t *testing.T) {
 	}
 }
 
+func TestRenderCrawlerFeedsKeepsUsabilityAndErrorVisible(t *testing.T) {
+	vm := jsRuntime(t, "renderCrawlerFeeds")
+	var got struct {
+		Rows   [][]string `json:"rows"`
+		Hidden bool       `json:"hidden"`
+	}
+	call(t, vm, `(function () {
+	  renderCrawlerFeeds([
+	    {name: "kagibot", usable: true, entries: 4, loaded_from: "dns"},
+	    {name: "marginalia", usable: true, entries: 13, loaded_from: "cache", last_error: "<bad feed>"},
+	    {name: "duckduckbot", usable: false, entries: 0},
+	  ]);
+	  var rows = $("crawler-feed-rows").children.map(function (row) {
+	    return row.cells.map(function (cell) { return cell.children.length ? cell.children[0].text : cell.text; });
+	  });
+	  renderCrawlerFeeds();
+	  return {rows: rows, hidden: $("crawler-feeds").hidden && $("crawler-feed-rows").children.length === 0};
+	})()`, &got)
+	want := [][]string{
+		{"kagibot", "Usable", "4", "Live DNS", "Never", "—"},
+		{"marginalia", "Usable", "13", "Disk cache", "Never", "<bad feed>"},
+		{"duckduckbot", "Unavailable", "0", "—", "Never", "—"},
+	}
+	if !got.Hidden || fmt.Sprint(got.Rows) != fmt.Sprint(want) {
+		t.Fatalf("rows = %v, cleared = %t, want %v", got.Rows, got.Hidden, want)
+	}
+}
+
 // jsRuntime builds a goja runtime holding the DOM stubs plus the named
 // declarations, in the order given (they are hoisted as consts, so order is
 // dependency order).

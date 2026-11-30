@@ -31,7 +31,32 @@ on the normal request path. An unavailable verification source leaves the
 request unverified under either setting. Configure crawlers under
 `verified_bots`; User-Agent strings in `allowlist.uas` are forgeable.
 
-### DNS-based presets
+Enable other presets the same way:
+
+| Preset | Purpose | Source verification |
+| --- | --- | --- |
+| `qwantbot` | Qwant Search and News | Reverse DNS under `qwant.com` |
+| `mojeekbot` | Mojeek Search | Reverse DNS under `mojeek.com` |
+| `kagibot` | Kagi Search | A and AAAA lookups of [Kagi's published crawler names](https://kagi.com/bot) |
+| `marginalia` | Marginalia Search | [Published IP list](https://marginalia-search.com/crawler-ips.txt) |
+| `yahoo-slurp` | Yahoo Search | [Reverse DNS under `crawl.yahoo.net`](https://help.yahoo.com/kb/search/slurp-crawling-page-sln22600.html) |
+| `sogou` | Sogou Search | [Reverse DNS under `sogou.com`](https://zhanzhang.sogou.com/index.php/help/spider) |
+| `yeti` | Naver Search | [Published IP list](https://searchadvisor.naver.com/doc/naverbot.json) |
+| `seznambot` | Seznam Search | [Published IP list](https://search.seznam.cz/ipranges/seznambot.json) |
+| `googleother` | General-purpose Google crawling, including its image and video variants | [Reverse DNS under `googlebot.com`](https://developers.google.com/crawling/docs/crawlers-fetchers/google-common-crawlers#googleother) |
+| `amzn-searchbot` | Search in Amazon products, including Alexa | [Published IP list](https://developer.amazon.com/amazonbot/searchbot-ip-addresses/) |
+| `amazonbot` | Amazon product improvement and possible AI model training | [Published IP list](https://developer.amazon.com/amazonbot/ip-addresses/) |
+| `arquivo-pt` | Portuguese web archive | [Published IP list](https://arquivo.pt/crawlerips.json) |
+| `ccbot` | Common Crawl's public web archive and dataset | [Published IP list](https://www.commoncrawl.org/ccbot) |
+| `wikimedia-citoid` | Citation metadata lookups via Citoid and Zotero | [Reverse DNS under `wikimedia.org`](https://wikitech.wikimedia.org/wiki/Citoid/Allowlisting) |
+| `barkrowler` | Babbar SEO | [Reverse DNS under `babbar.eu`](https://www.babbar.tech/crawler) |
+| `ahrefsbot` | Ahrefs backlink index | [Reverse DNS under `ahrefs.com` or `ahrefs.net`](https://ahrefs.com/robot/) |
+| `lumar` | Lumar SEO site audits | [Published static and regional IP list](https://www.lumar.io/spdr/). Stealth crawls use a separate shared pool. |
+
+Lumar's User-Agent can also include `Googlebot`. Put `lumar` above `googlebot`
+in `bots` when enabling both so Guardian uses the Lumar address list for it.
+
+### Reverse-DNS presets {#dns-based-presets}
 
 `googlebot` verifies Google's common crawlers under `googlebot.com`.
 `google-special` covers AdsBot, Mediapartners-Google, and APIs-Google under
@@ -45,15 +70,21 @@ the original IP. It caches the result locally and in the shared store.
 Cached results keep their original expiry, and each request applies the
 current domain and path policy.
 
-### Published IP lists
+### Crawler address lists {#published-ip-lists}
 
-Guardian refreshes the DuckDuckBot list in the background about every 12 hours,
-with earlier retries on failure. A good list can verify matching addresses for
-up to 48 hours after the last successful fetch. A miss is definitive only
-with a live list fetched within 14 hours and with no later refresh error.
+Guardian refreshes HTTPS crawler lists about every 12 hours, with earlier
+retries on failure. A list can verify matching addresses for up to 48 hours.
+A miss is definitive only with a live list refreshed within 14 hours and with
+no later refresh error.
 
-Add this top-level setting to keep enabled published-IP crawler lists across
-restarts:
+KagiBot refreshes before the shortest DNS TTL expires. Both address-family
+queries must complete for each published hostname, with at least one public
+address per hostname. An empty answer for one family is valid. A temporary
+failure keeps the previous addresses usable until their original expiry.
+After expiry, all requests follow ordinary policy until DNS refreshes.
+
+Set top-level `reputation.cache_dir` to keep crawler address lists across
+restarts. You can omit `reputation.feeds` when caching only crawler lists.
 
 ```yaml
 reputation:
@@ -63,7 +94,8 @@ reputation:
 Guardian uses cached matches while it refreshes promptly after startup or a
 reload that inherits a disk-only snapshot.
 
-Check `GET /admin/intel` for the source's usability, last refresh, and last error.
+Check **Crawler feeds** in the dashboard's **IP intelligence** panel or
+`GET /admin/intel` for usability, last successful refresh, and the latest error.
 The decision field `pow_exemption: verified_bot:<name>` identifies a verified
 crawler. Prometheus reports verification outcomes in
 `guardian_bot_verifications_total{bot,result}`. For DNS caches, see the
@@ -255,11 +287,11 @@ domains.
   track reputation feeds. `guardian_bot_verifications_total` tracks crawler
   verification outcomes.
 - `GET /admin/intel` reports the loaded GeoIP databases and feed health,
-  including published crawler sources.
+  including crawler address lists.
 - `GET /admin/intel/<ip>` answers "what would Guardian make of this IP?":
   country, ASN, and feed membership.
 - The [reporting dashboard](/guide/admin#the-reporting-dashboard) shows GeoIP
-  databases and reputation feeds. Check `/admin/intel` for crawler source health.
+  databases, reputation feeds, and crawler feed health.
 
 ## Next steps
 

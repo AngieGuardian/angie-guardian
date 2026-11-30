@@ -520,11 +520,14 @@ learned frequencies and raw baseline values are never returned.
 
 The state of the IP-intelligence sources: which GeoIP databases are loaded
 (type, build date) and every reputation feed's entry count, last refresh,
-and last error. When a published-IP crawler preset is enabled,
-`crawler_sources` lists its source URL, usability, entry count, last
-successful refresh, and latest error if present. `loaded_from` is `url` for a
-live fetch or `cache` for a disk snapshot. `usable: true` means listed
-addresses can be verified. Definitive misses require a fresh live list.
+and last error. `crawler_sources` reports the background address lists for
+enabled presets that use them. Each entry shows the
+publisher URL, usability, prefix count, last successful refresh, and latest
+error if present. `loaded_from` is `url` for a live HTTPS fetch, `dns` for live
+forward DNS, or `cache` for a disk snapshot. `usable: true` means matching
+addresses can be verified. A definitive miss requires a live list with no
+later refresh error. The limit is 14 hours since refresh for HTTPS lists and
+the shortest DNS TTL for KagiBot. KagiBot matches also expire at that TTL.
 Returns `{"enabled": false}` when there are no intelligence sources.
 
 ```json
@@ -536,6 +539,9 @@ Returns `{"enabled": false}` when there are no intelligence sources.
             "last_refresh":"2026-07-10T06:00:00Z"}],
   "crawler_sources":[{"name":"duckduckbot","source":"https://duckduckgo.com/duckduckbot.json",
                       "usable":true,"loaded_from":"url","entries":486,
+                      "last_refresh":"2026-11-30T06:00:00Z"},
+                     {"name":"kagibot","source":"https://kagi.com/bot",
+                      "usable":true,"loaded_from":"dns","entries":4,
                       "last_refresh":"2026-11-30T06:00:00Z"}]}}
 ```
 

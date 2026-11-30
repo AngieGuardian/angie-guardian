@@ -28,7 +28,8 @@ while Guardian continues serving traffic in fail-open mode.
 
 Use **Domains** to check which policies are active, **Anomaly baselines** to
 check model coverage, and **IP intelligence** for GeoIP databases and feed
-refresh errors.
+refresh errors. **Crawler feeds** shows the background crawler address lists,
+their source, last successful refresh, and whether each list is still usable.
 
 ### IP lookup
 
@@ -72,7 +73,7 @@ Rank the IPs, hosts, paths, reason categories, User-Agents and countries behind
 recent non-allow decisions. Click an IP to look it up or a category to filter
 **Recent decisions**.
 
-![World map of recent non-allow decisions with ranked offender tables](/dashboard-map.png)
+![World map of recent non-allow decisions, ranked offender tables, and crawler feeds](/dashboard-map.png)
 
 #### World map
 

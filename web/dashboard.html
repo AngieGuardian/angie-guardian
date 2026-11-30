@@ -813,10 +813,10 @@
   </div>
 
   <h2>IP intelligence <span class="meta" id="intel-dbs"></span><a class="help"
-      href="https://angieguardian.org/guide/bots-ip-intel#ip-reputation-feeds"
+      href="https://angieguardian.org/guide/bots-ip-intel#watching-it-run"
       target="_blank" rel="noopener noreferrer"
-      title="Docs: GeoIP databases and reputation feeds"
-      aria-label="Documentation: GeoIP and reputation feeds">i</a></h2>
+      title="Docs: IP intelligence sources"
+      aria-label="Documentation: IP intelligence sources">i</a></h2>
   <div class="tablewrap">
     <table>
       <thead><tr><th title="Configured feed name">Feed</th>
@@ -829,6 +829,17 @@
     </table>
     <div class="empty" id="intel-empty" hidden>No reputation feeds configured.</div>
   </div>
+
+  <section id="crawler-feeds" aria-labelledby="crawler-feeds-heading" hidden>
+    <h3 id="crawler-feeds-heading">Crawler feeds</h3>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Preset</th><th>List status</th><th>Prefixes</th>
+                   <th>Loaded from</th><th>Last successful refresh</th><th>Last error</th></tr></thead>
+        <tbody id="crawler-feed-rows"></tbody>
+      </table>
+    </div>
+  </section>
 
   <h2 id="angie-h2" hidden>Server traffic
     <span class="meta">from Angie's API (includes allowed traffic Guardian never records)</span><a class="help"
@@ -1022,6 +1033,20 @@
     return tr;
   };
   const td = (cls, text) => el("td", cls, text);
+
+  const renderCrawlerFeeds = (sources = []) => {
+    const origins = { url: "Live HTTPS", dns: "Live DNS", cache: "Disk cache" };
+    $("crawler-feeds").hidden = sources.length === 0;
+    $("crawler-feed-rows").replaceChildren(...sources.map((feed) => {
+      const status = td(null, "");
+      status.appendChild(el("span", "chip " + (feed.usable ? "on" : "deny"),
+        feed.usable ? "Usable" : "Unavailable"));
+      const refresh = td("time", feed.last_refresh ? relTime(feed.last_refresh) : "Never");
+      if (feed.last_refresh) refresh.title = new Date(feed.last_refresh).toLocaleString();
+      return row(td("wrap", feed.name), status, td("num", String(feed.entries)),
+        td(null, origins[feed.loaded_from] || "—"), refresh, td("wrap", feed.last_error || "—"));
+    }));
+  };
 
   // Optional panels keep their last useful render through a transient fetch
   // failure, but must never sit under a fresh page timestamp without saying
@@ -3793,6 +3818,7 @@
         td("wrap", f.last_error || ""));
     }));
     $("intel-empty").hidden = feeds.length > 0;
+    renderCrawlerFeeds(src.crawler_sources || []);
 
     // Charts consume the compact ring feed + lastChallenges set above.
     renderCharts();

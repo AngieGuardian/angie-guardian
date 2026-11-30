@@ -155,8 +155,10 @@ func New(cfg Config, log *slog.Logger) (*Provider, error) {
 				return nil, fmt.Errorf("invalid HTTPS origin for crawler source %q", source.Name)
 			}
 			p.crawlers[source.Name] = &feed{
-				cfg:     FeedConfig{Name: source.Name, URL: source.URL, Refresh: crawlerRefresh},
-				crawler: true,
+				cfg:             FeedConfig{Name: source.Name, URL: source.URL, Refresh: crawlerRefresh},
+				crawler:         true,
+				crawlerFormat:   source.Format,
+				crawlerDNSNames: source.DNSNames,
 			}
 		}
 	}
@@ -210,7 +212,7 @@ func (p *Provider) SeedURLFeedsFrom(old *Provider) {
 		}
 	}
 	for name, f := range p.crawlers {
-		if prior := old.crawlers[name]; prior != nil && prior.cfg.URL == f.cfg.URL {
+		if prior := old.crawlers[name]; prior != nil && prior.crawlerCacheName() == f.crawlerCacheName() {
 			f.state.Store(prior.state.Load())
 		}
 	}
@@ -255,12 +257,15 @@ func (p *Provider) refreshLoop(f *feed, client *http.Client) {
 		}
 		p.log.Info("feed loaded from cache", "feed", f.cfg.Name,
 			"entries", f.state.Load().entries, "age", time.Since(mtime).Round(time.Second))
-	} else if f.crawler {
-		// Resume the regular cadence only for a successful live fetch.
-		// A reload can also inherit a disk snapshot or a failed refresh.
-		if st := f.state.Load(); st != nil && st.source == "url" && st.lastError == "" {
+	} else if f.crawler && len(f.crawlerDNSNames) == 0 {
+		// Keep the HTTPS cadence after reload when the inherited list is
+		// live. DNS, disk-only and failed snapshots refresh promptly.
+		if st := f.state.Load(); st.liveCrawlerSnapshot() {
 			delay = max(delay, f.cfg.Refresh-time.Since(st.refreshed))
 		}
+	}
+	if st := f.state.Load(); st != nil && !st.dnsExpiresAt.IsZero() {
+		delay = min(delay, dnsRefreshDelay(time.Until(st.dnsExpiresAt)))
 	}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
@@ -288,11 +293,17 @@ func (p *Provider) refreshLoop(f *feed, client *http.Client) {
 			p.log.Warn("feed refresh failed, keeping loaded entries",
 				"feed", f.cfg.Name, "url", f.cfg.URL, "err", err)
 			next = min(feedRetryInterval, f.cfg.Refresh)
+			if len(f.crawlerDNSNames) != 0 {
+				next = 10 * time.Second
+			}
 		} else {
 			if !f.crawler {
 				f.lastErr.Store(nil)
 			}
 			st := f.state.Load()
+			if !st.dnsExpiresAt.IsZero() {
+				next = min(next, dnsRefreshDelay(time.Until(st.dnsExpiresAt)))
+			}
 			p.log.Info("feed refreshed", "feed", f.cfg.Name, "entries", st.entries)
 		}
 		if !f.crawler {
@@ -302,6 +313,15 @@ func (p *Provider) refreshLoop(f *feed, client *http.Client) {
 		// feed origin together must not re-hammer it in lockstep.
 		timer.Reset(jitter.Frac(next, jitter.Fraction))
 	}
+}
+
+// Allow room for jitter within the remaining TTL. An already expired answer
+// gets a retry delay to avoid spinning on zero-TTL responses.
+func dnsRefreshDelay(remaining time.Duration) time.Duration {
+	if remaining <= 0 {
+		return 5 * time.Second
+	}
+	return remaining / 5 * 4
 }
 
 // pollLoop watches local files (mmdb databases and file feeds) for changes.

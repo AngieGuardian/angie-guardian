@@ -169,7 +169,7 @@ file. Feeds are defined once here; each domain opts in via
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `reputation.cache_dir` | string | unset | Persists the last good lists from URL reputation feeds and enabled published-IP crawler presets across restarts. You can omit `reputation.feeds` when caching only crawler lists. |
+| `reputation.cache_dir` | string | unset | Persists the last good snapshots of URL reputation feeds and crawler address lists across restarts. You can omit `reputation.feeds` when caching only crawler lists. |
 | `reputation.feeds` | list | `[]` | The feed definitions, see below. |
 
 Each feed entry:
@@ -570,9 +570,10 @@ security reason. Routine allows remain outside the recent-decision ring.
 
 ### verified_bots
 
-Verifies the source address as well as the User-Agent. DNS-based presets
+Verifies the source address as well as the User-Agent. Reverse-DNS presets
 check the PTR hostname against the crawler’s published domains and resolve
-it back to the original IP. DuckDuckBot checks its published IP list.
+it back to the original IP. Address-list presets check background snapshots
+of published IP ranges or, for KagiBot, addresses from published hostnames.
 
 A confirmed identity grants a **PoW exemption**. Existing bans, honeypots,
 WAF deny/block rules, GeoIP/reputation denies and anomaly denies still apply. Verified identity is
@@ -589,9 +590,12 @@ API host, a static-assets host and every unknown host would inherit it.
 | `spoof_action` | `deny` \| `continue` | `continue` | On a definitive mismatch, `continue` follows ordinary site policy without a crawler exemption. `deny` rejects and scores a `bot_spoof` event on the normal request path. |
 
 Built-in presets (need only `name`): `googlebot`, `google-special`,
-`bingbot`, `applebot`, `yandexbot`, `baiduspider`, and `duckduckbot`. The
-three DNS timing settings apply to DNS verification. For published-list
-refresh and caching, see the [crawler guide](/guide/bots-ip-intel#published-ip-lists).
+`bingbot`, `applebot`, `yandexbot`, `baiduspider`, `duckduckbot`,
+`qwantbot`, `mojeekbot`, `kagibot`, `marginalia`, `yahoo-slurp`, `sogou`,
+`yeti`, `seznambot`, `googleother`, `amzn-searchbot`, `amazonbot`,
+`arquivo-pt`, `ccbot`, `wikimedia-citoid`, `barkrowler`, `ahrefsbot`, and `lumar`.
+See [crawler purposes and verification sources](/guide/bots-ip-intel#search-crawlers-verified-bots-not-allowlist-uas).
+The three DNS timing settings apply to forward-confirmed reverse DNS verification.
 
 Google's crawler categories are kept apart on purpose. `googlebot` verifies
 under `googlebot.com` only (the published domain for common crawlers, i.e.

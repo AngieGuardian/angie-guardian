@@ -750,7 +750,7 @@ type BotConfig struct {
 //     bot entry if you truly want it.
 var botPresets = map[string]struct {
 	uas, domains []string
-	prefixURL    string
+	source       intel.CrawlerSource
 }{
 	"googlebot":      {uas: []string{"Googlebot"}, domains: []string{"googlebot.com"}},
 	"google-special": {uas: []string{"AdsBot-Google", "Mediapartners-Google", "APIs-Google"}, domains: []string{"google.com"}},
@@ -758,7 +758,43 @@ var botPresets = map[string]struct {
 	"applebot":       {uas: []string{"Applebot"}, domains: []string{"applebot.apple.com"}},
 	"yandexbot":      {uas: []string{"Yandex"}, domains: []string{"yandex.ru", "yandex.net", "yandex.com"}},
 	"baiduspider":    {uas: []string{"Baiduspider"}, domains: []string{"baidu.com", "baidu.jp"}},
-	"duckduckbot":    {uas: []string{"DuckDuckBot/"}, prefixURL: "https://duckduckgo.com/duckduckbot.json"},
+	"duckduckbot":    {uas: []string{"DuckDuckBot/"}, source: intel.CrawlerSource{URL: "https://duckduckgo.com/duckduckbot.json"}},
+	"qwantbot":       {uas: []string{"Qwantbot/", "Qwantbot-news/"}, domains: []string{"qwant.com"}},
+	"mojeekbot":      {uas: []string{"MojeekBot"}, domains: []string{"mojeek.com"}},
+	"kagibot": {uas: []string{"Kagibot/"}, source: intel.CrawlerSource{
+		URL:      "https://kagi.com/bot",
+		DNSNames: []string{"amd.kagibot.org.", "donna.kagibot.org.", "knet.kagibot.org.", "ogi.kagibot.org."},
+	}},
+	"marginalia": {uas: []string{"search.marginalia.nu"}, source: intel.CrawlerSource{
+		URL: "https://marginalia-search.com/crawler-ips.txt", Format: intel.CrawlerPlainText,
+	}},
+	"yahoo-slurp": {uas: []string{"Yahoo! Slurp"}, domains: []string{"crawl.yahoo.net"}},
+	"sogou":       {uas: []string{"Sogou web spider"}, domains: []string{"sogou.com"}},
+	"googleother": {uas: []string{"GoogleOther"}, domains: []string{"googlebot.com"}},
+	"yeti": {uas: []string{"Yeti/"}, source: intel.CrawlerSource{
+		URL: "https://searchadvisor.naver.com/doc/naverbot.json",
+	}},
+	"seznambot": {uas: []string{"SeznamBot/"}, source: intel.CrawlerSource{
+		URL: "https://search.seznam.cz/ipranges/seznambot.json",
+	}},
+	"amazonbot": {uas: []string{"Amazonbot/"}, source: intel.CrawlerSource{
+		URL: "https://developer.amazon.com/amazonbot/ip-addresses/", Format: intel.CrawlerAmazonHTML,
+	}},
+	"amzn-searchbot": {uas: []string{"Amzn-SearchBot/"}, source: intel.CrawlerSource{
+		URL: "https://developer.amazon.com/amazonbot/searchbot-ip-addresses/", Format: intel.CrawlerAmazonHTML,
+	}},
+	"arquivo-pt": {uas: []string{"Arquivo-web-crawler"}, source: intel.CrawlerSource{
+		URL: "https://arquivo.pt/crawlerips.json",
+	}},
+	"ccbot": {uas: []string{"CCBot/"}, source: intel.CrawlerSource{
+		URL: "https://index.commoncrawl.org/ccbot.json",
+	}},
+	"wikimedia-citoid": {uas: []string{"Citoid/WMF", "ZoteroTranslationServer/WMF"}, domains: []string{"wikimedia.org"}},
+	"barkrowler":       {uas: []string{"Barkrowler"}, domains: []string{"babbar.eu"}},
+	"ahrefsbot":        {uas: []string{"AhrefsBot/"}, domains: []string{"ahrefs.com", "ahrefs.net"}},
+	"lumar": {uas: []string{"lumar.io/spdr/", "deepcrawl.com/bot"}, source: intel.CrawlerSource{
+		URL: "https://www.lumar.io/spdr/", Format: intel.CrawlerLumarJSON,
+	}},
 }
 
 // compile expands presets, validates and precomputes lowercase needles.
@@ -795,7 +831,7 @@ func (vb *VerifiedBotsConfig) compile() error {
 				return fmt.Errorf("verified_bots bot %q: not a built-in preset, so domains is required", b.Name)
 			}
 			b.Domains = preset.domains
-			if preset.prefixURL != "" {
+			if preset.source.URL != "" {
 				b.crawlerSource = name
 			}
 		}
@@ -2140,9 +2176,9 @@ func (c *Config) IntelConfig() intel.Config {
 		for _, b := range dc.VerifiedBots.Bots {
 			if b.crawlerSource != "" && !seen[b.crawlerSource] {
 				seen[b.crawlerSource] = true
-				ic.Crawlers = append(ic.Crawlers, intel.CrawlerSource{
-					Name: b.crawlerSource, URL: botPresets[b.crawlerSource].prefixURL,
-				})
+				source := botPresets[b.crawlerSource].source
+				source.Name = b.crawlerSource
+				ic.Crawlers = append(ic.Crawlers, source)
 			}
 		}
 		return nil

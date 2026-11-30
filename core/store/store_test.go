@@ -696,7 +696,7 @@ func TestAllBackendsPostureVotesAreFleetMaxAndExpire(t *testing.T) {
 			if err := votes.SetPostureVote(ctx, "a", 1, time.Hour); err != nil {
 				t.Fatal(err)
 			}
-			if err := votes.SetPostureVote(ctx, "b", 2, 500*time.Millisecond); err != nil {
+			if err := votes.SetPostureVote(ctx, "b", 2, time.Hour); err != nil {
 				t.Fatal(err)
 			}
 			if got, err := votes.MaxPostureVote(ctx, "a"); err != nil || got != 2 {
@@ -705,7 +705,13 @@ func TestAllBackendsPostureVotesAreFleetMaxAndExpire(t *testing.T) {
 			if got, err := votes.MaxPostureVote(ctx, "b"); err != nil || got != 1 {
 				t.Fatalf("max excluding b = %d, %v; want 1, nil", got, err)
 			}
-			be.advance(700 * time.Millisecond)
+			// Use a short TTL only once the live votes have been checked. A
+			// slow synchronous write can consume that TTL before it returns.
+			const expiryTTL = 5 * time.Millisecond
+			if err := votes.SetPostureVote(ctx, "b", 2, expiryTTL); err != nil {
+				t.Fatal(err)
+			}
+			be.advance(2 * expiryTTL)
 			if got, err := votes.MaxPostureVote(ctx, ""); err != nil || got != 1 {
 				t.Fatalf("max after attack expiry = %d, %v; want 1, nil", got, err)
 			}

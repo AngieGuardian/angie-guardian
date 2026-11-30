@@ -255,7 +255,7 @@ the selected store, especially when using an embedded backend.
 - The recent-decisions ring holds 4,096 entries by default, up to 16,384.
   Longer URIs and User-Agents use more memory per entry.
 - Concurrent bot DNS lookups are capped. DNS verdicts, blocks and spent
-  challenges live in the store with a TTL. Published crawler lists are
+  challenges live in the store with a TTL. Crawler address lists are
   queried in memory and can be cached on disk.
 
 ## Dashboards and metrics

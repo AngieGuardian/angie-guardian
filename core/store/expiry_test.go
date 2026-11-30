@@ -84,9 +84,11 @@ func TestGetWithExpiryAllBackends(t *testing.T) {
 			if _, ok, err := reader.GetWithExpiry(ctx, "missing"); ok || err != nil {
 				t.Fatalf("missing: %v %v", ok, err)
 			}
+			// The live checks should survive a slow synchronous disk write.
+			const liveTTL = time.Hour
 			for _, key := range []string{"botdns:test", "block:192.0.2.42"} {
 				before := time.Now()
-				if err := be.store.Set(ctx, key, []byte("value"), time.Second); err != nil {
+				if err := be.store.Set(ctx, key, []byte("value"), liveTTL); err != nil {
 					t.Fatal(err)
 				}
 				after := time.Now()
@@ -94,7 +96,7 @@ func TestGetWithExpiryAllBackends(t *testing.T) {
 				if err != nil || !ok || kv.Key != key || string(kv.Value) != "value" || kv.ExpiresAt.IsZero() {
 					t.Fatalf("live: %+v %v %v", kv, ok, err)
 				}
-				if kv.ExpiresAt.Before(before.Add(900*time.Millisecond)) || kv.ExpiresAt.After(after.Add(time.Second+50*time.Millisecond)) {
+				if kv.ExpiresAt.Before(before.Add(liveTTL-100*time.Millisecond)) || kv.ExpiresAt.After(after.Add(liveTTL+50*time.Millisecond)) {
 					t.Fatalf("incorrect deadline: %v", kv.ExpiresAt)
 				}
 				kv.Value[0] = 'X'
@@ -110,7 +112,9 @@ func TestGetWithExpiryAllBackends(t *testing.T) {
 				if err != nil || !ok || !permanent.ExpiresAt.IsZero() || string(permanent.Value) != "permanent" {
 					t.Fatalf("permanent: %+v", permanent)
 				}
-				be.store.Set(ctx, key, []byte("expired"), time.Millisecond)
+				if err := be.store.Set(ctx, key, []byte("expired"), time.Millisecond); err != nil {
+					t.Fatal(err)
+				}
 			}
 			be.advance(5 * time.Millisecond)
 			for _, key := range []string{"botdns:test", "block:192.0.2.42"} {
