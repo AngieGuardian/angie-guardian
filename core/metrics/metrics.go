@@ -415,6 +415,14 @@ func (m *Metrics) FeedRefresh(feed string, entries int, failed bool) {
 		status = "error"
 	}
 	m.feedRefresh.WithLabelValues(feed, status).Inc()
+	m.SetFeedEntries(feed, entries)
+}
+
+// SetFeedEntries publishes the current list size even when a poll skipped the reload.
+func (m *Metrics) SetFeedEntries(feed string, entries int) {
+	if m == nil {
+		return
+	}
 	m.feedEntries.WithLabelValues(feed).Set(float64(entries))
 }
 

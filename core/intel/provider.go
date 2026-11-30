@@ -130,7 +130,7 @@ func New(cfg Config, log *slog.Logger) (*Provider, error) {
 	for i := range cfg.Feeds {
 		f := &feed{cfg: cfg.Feeds[i]}
 		if f.cfg.File != "" {
-			if err := f.loadFile(true, log); err != nil {
+			if _, err := f.loadFile(true, log); err != nil {
 				p.closeDBs()
 				return nil, err
 			}
@@ -247,7 +247,7 @@ func (p *Provider) refreshLoop(f *feed) {
 			st := f.state.Load()
 			p.log.Info("feed refreshed", "feed", f.cfg.Name, "entries", st.entries)
 		}
-		p.reportFeed(f)
+		p.reportFeed(f, true)
 		// Jitter both the steady refresh and the retry: a fleet that lost the
 		// feed origin together must not re-hammer it in lockstep.
 		timer.Reset(jitter.Frac(next, jitter.Fraction))
@@ -271,20 +271,32 @@ func (p *Provider) pollLoop() {
 			}
 			for _, f := range p.feeds {
 				if f.cfg.File != "" {
-					_ = f.loadFile(false, p.log)
-					p.reportFeed(f)
+					attempted, err := f.loadFile(false, p.log)
+					if attempted {
+						if err != nil {
+							f.lastErr.Store(new(err.Error()))
+						} else {
+							f.lastErr.Store(nil)
+						}
+					}
+					p.reportFeed(f, attempted)
 				}
 			}
 		}
 	}
 }
 
-func (p *Provider) reportFeed(f *feed) {
+func (p *Provider) reportFeed(f *feed, attempted bool) {
 	entries := 0
 	if st := f.state.Load(); st != nil {
 		entries = st.entries
 	}
-	p.metrics.Load().FeedRefresh(f.cfg.Name, entries, f.lastErr.Load() != nil)
+	m := p.metrics.Load()
+	if attempted {
+		m.FeedRefresh(f.cfg.Name, entries, f.lastErr.Load() != nil)
+	} else {
+		m.SetFeedEntries(f.cfg.Name, entries)
+	}
 }
 
 // HasCountry / HasASN report whether the respective database is loaded, so

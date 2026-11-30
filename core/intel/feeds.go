@@ -53,8 +53,9 @@ type feed struct {
 	state   atomic.Pointer[feedState]
 	lastErr atomic.Pointer[string]
 
-	// Content hash of the last load, poll-goroutine-only (file feeds).
-	hash uint64
+	// Last attempted file content, cleared on read failure so the file is
+	// revalidated when it becomes readable again. Owned by the file poller.
+	fileHash *uint64
 }
 
 // feedState is the immutable result of one successful load.
@@ -124,7 +125,6 @@ func (f *feed) install(raw []byte, source string, now time.Time) (int, error) {
 		refreshed: now,
 		source:    source,
 	})
-	f.hash = contentHash(raw)
 	return invalid, nil
 }
 
@@ -215,31 +215,29 @@ func (f *feed) loadCache(cacheDir string) time.Time {
 	return st.ModTime()
 }
 
-// loadFile (re)loads a local file feed when its content changed. The initial
-// load (force=true) propagates errors so a missing file fails startup, like
-// the WAF rules files do.
-func (f *feed) loadFile(force bool, log *slog.Logger) error {
+// loadFile reports an attempt when reading fails or the file needs parsing.
+// The initial load (force=true) always attempts to load the file.
+func (f *feed) loadFile(force bool, log *slog.Logger) (attempted bool, err error) {
 	raw, err := safefile.Read(f.cfg.File, maxFeedBody)
 	if err != nil {
+		f.fileHash = nil
 		if !force {
 			log.Warn("feed file unreadable, keeping loaded entries", "feed", f.cfg.Name, "err", err)
-			return nil
 		}
-		return err
+		return true, err
 	}
-	if !force && contentHash(raw) == f.hash {
-		return nil
+	hash := contentHash(raw)
+	if !force && f.fileHash != nil && *f.fileHash == hash {
+		return false, nil
 	}
+	// Remember rejected content too, to avoid retrying it on every poll.
+	f.fileHash = &hash
 	invalid, err := f.install(raw, "file", time.Now())
 	if err != nil {
 		if !force {
-			// Remember the broken content so the same version is not retried
-			// (and logged) every poll.
-			f.hash = contentHash(raw)
 			log.Error("feed file reload failed, keeping previous entries", "feed", f.cfg.Name, "err", err)
-			return nil
 		}
-		return fmt.Errorf("feed %s: %s: %w", f.cfg.Name, f.cfg.File, err)
+		return true, fmt.Errorf("feed %s: %s: %w", f.cfg.Name, f.cfg.File, err)
 	}
 	if invalid > 0 {
 		log.Warn("feed has invalid lines", "feed", f.cfg.Name, "invalid", invalid)
@@ -247,7 +245,7 @@ func (f *feed) loadFile(force bool, log *slog.Logger) error {
 	if !force {
 		log.Info("feed file reloaded", "feed", f.cfg.Name, "entries", f.state.Load().entries)
 	}
-	return nil
+	return true, nil
 }
 
 // writeFileAtomic publishes data at path via a temp file and a rename. The

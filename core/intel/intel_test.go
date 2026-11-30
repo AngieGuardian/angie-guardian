@@ -6,16 +6,20 @@ package intel
 
 import (
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/melroy89/angie-guardian/core/intel/inteltest"
+	"github.com/melroy89/angie-guardian/core/metrics"
 )
 
 func TestParseList(t *testing.T) {
@@ -382,7 +386,7 @@ func TestFileFeedLoadAndReload(t *testing.T) {
 	if err := os.WriteFile(path, []byte("192.0.2.0/24\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.feeds[0].loadFile(false, testLogger()); err != nil {
+	if _, err := p.feeds[0].loadFile(false, testLogger()); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := p.FeedMatch(netip.MustParseAddr("203.0.113.5"), FeedActionDeny); ok {
@@ -391,6 +395,105 @@ func TestFileFeedLoadAndReload(t *testing.T) {
 	if _, ok := p.FeedMatch(netip.MustParseAddr("192.0.2.5"), FeedActionDeny); !ok {
 		t.Fatal("new entries must match after reload")
 	}
+}
+
+func TestFileFeedPollStatusAndMetrics(t *testing.T) {
+	const original = "203.0.113.0/24\n2001:db8::/32\n"
+	path := filepath.Join(t.TempDir(), "local.list")
+	synctest.Test(t, func(t *testing.T) {
+		write := func(body string) {
+			t.Helper()
+			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(original)
+		p, err := New(Config{Feeds: []FeedConfig{
+			{Name: "local", File: path, Action: FeedActionDeny},
+		}}, testLogger())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer p.Close()
+		m := metrics.New("test")
+		p.SetMetrics(m)
+		p.Start()
+		synctest.Wait()
+
+		for _, step := range []struct {
+			name       string
+			update     func()
+			wantError  string
+			refreshed  bool
+			entries    int
+			oldMatches bool
+			newMatches bool
+			counts     map[string]float64
+		}{
+			{name: "unchanged", entries: 2, oldMatches: true},
+			{name: "malformed", update: func() { write("not-an-ip\n") }, wantError: "no valid entries",
+				entries: 2, oldMatches: true, counts: map[string]float64{"error": 1}},
+			{name: "same malformed content", wantError: "no valid entries", entries: 2, oldMatches: true,
+				counts: map[string]float64{"error": 1}},
+			{name: "restore original", update: func() { write(original) }, refreshed: true, entries: 2,
+				oldMatches: true, counts: map[string]float64{"error": 1, "ok": 1}},
+			{name: "missing file", update: func() {
+				if err := os.Remove(path); err != nil {
+					t.Fatal(err)
+				}
+			}, wantError: path, entries: 2, oldMatches: true, counts: map[string]float64{"error": 2, "ok": 1}},
+			{name: "same bytes after read failure", update: func() { write(original) }, refreshed: true,
+				entries: 2, oldMatches: true, counts: map[string]float64{"error": 2, "ok": 2}},
+			{name: "new valid list", update: func() { write("192.0.2.0/24\n") }, refreshed: true,
+				entries: 1, newMatches: true, counts: map[string]float64{"error": 2, "ok": 3}},
+		} {
+			before := p.Status().Feeds[0]
+			if step.update != nil {
+				step.update()
+			}
+			time.Sleep(pollInterval)
+			synctest.Wait()
+
+			status := p.Status().Feeds[0]
+			if !status.Loaded || status.Entries != step.entries || status.LastRefresh == nil ||
+				(before.LastRefresh == nil || status.LastRefresh.After(*before.LastRefresh) != step.refreshed) {
+				t.Fatalf("%s: unexpected feed status %+v, previous refresh %v", step.name, status, before.LastRefresh)
+			}
+			if (step.wantError == "" && status.LastError != "") ||
+				(step.wantError != "" && !strings.Contains(status.LastError, step.wantError)) {
+				t.Errorf("%s: last error = %q, want %q", step.name, status.LastError, step.wantError)
+			}
+			_, oldMatches := p.FeedMatch(netip.MustParseAddr("203.0.113.5"), FeedActionDeny)
+			_, newMatches := p.FeedMatch(netip.MustParseAddr("192.0.2.5"), FeedActionDeny)
+			if oldMatches != step.oldMatches || newMatches != step.newMatches {
+				t.Errorf("%s: old IP matches = %t, replacement IP matches = %t", step.name, oldMatches, newMatches)
+			}
+			families, err := m.Registry().Gather()
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries := -1.0
+			counts := make(map[string]float64)
+			for _, family := range families {
+				switch family.GetName() {
+				case "guardian_feed_entries":
+					entries = family.GetMetric()[0].GetGauge().GetValue()
+				case "guardian_feed_refresh_total":
+					for _, metric := range family.GetMetric() {
+						for _, label := range metric.GetLabel() {
+							if label.GetName() == "status" {
+								counts[label.GetValue()] = metric.GetCounter().GetValue()
+							}
+						}
+					}
+				}
+			}
+			if entries != float64(step.entries) || !maps.Equal(counts, step.counts) {
+				t.Errorf("%s: metrics report %g entries and %v refreshes, want %d entries and %v refreshes",
+					step.name, entries, counts, step.entries, step.counts)
+			}
+		}
+	})
 }
 
 func TestFileFeedMissingFailsStartup(t *testing.T) {
