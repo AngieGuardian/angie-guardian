@@ -60,9 +60,9 @@ Label values are bounded by construction:
 | Metric | Type | Labels | Description |
 |---|---|---|---|
 | `guardian_blocks_placed_total` | counter | `reason` | Behavioural IP blocks placed, by reason category (threshold blocks carry their event type, e.g. `rule_match`, `pow_fail` or `challenge_farm`). |
-| `guardian_bot_verifications_total` | counter | `bot`, `result` | [Verified-bot](/reference/configuration#verified-bots) rDNS checks by bot name and result: `verified`, `spoof` (definitively failed, an impostor), or `error` (transient DNS failure, falls through unverified). |
-| `guardian_bot_cache_lookups_total` | counter | `path`, `outcome` | Local bot identity lookups: `path=normal` or `shed`, `outcome=hit` or `miss`. Miss includes expired entries and overload lock contention; the shed path never falls back to DNS or the store. |
-| `guardian_bot_cache_entries` | gauge | — | Resident local identity entries, bounded to 8,192 per instance. Includes expired entries awaiting access or eviction; entries are not admission verdicts. |
+| `guardian_bot_verifications_total` | counter | `bot`, `result` | [Verified-bot](/reference/configuration#verified-bots) checks on the normal request path: `verified`, `spoof` (definitive identity mismatch), or `error` (inconclusive verification). Rejection depends on `spoof_action` and site policy. |
+| `guardian_bot_cache_lookups_total` | counter | `path`, `outcome` | Local DNS identity cache lookups: `path=normal` or `shed`, `outcome=hit` or `miss`. Miss includes expired entries and overload lock contention; the shed path never falls back to DNS or the store. |
+| `guardian_bot_cache_entries` | gauge | — | Resident local DNS identity entries, bounded to 8,192 per instance. Includes expired entries awaiting access or eviction; entries are not admission verdicts. |
 
 ## IP reputation feeds
 

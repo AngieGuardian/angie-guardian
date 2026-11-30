@@ -120,6 +120,7 @@ defaults:
     ip_behaviour: { enabled: true, block_ttl: 15m, thresholds: { bot_spoof: 2/min } }
   verified_bots:
     bots: [ { name: googlebot } ]
+    spoof_action: deny
 domains:
   lenient.test:
     verified_bots: { spoof_action: continue }

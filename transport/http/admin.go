@@ -1409,9 +1409,8 @@ func (s *AdminServer) handleAttackSet(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"pinned": true, "level": level.String()})
 }
 
-// handleIntel reports the state of the IP-intelligence sources: which GeoIP
-// databases are loaded (type, build date) and every reputation feed's entry
-// count, last refresh and last error.
+// handleIntel reports the state of GeoIP databases, reputation feeds, and
+// published crawler sources.
 func (s *AdminServer) handleIntel(w http.ResponseWriter, _ *http.Request) {
 	p := s.engine.Intel()
 	if p == nil {

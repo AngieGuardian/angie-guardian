@@ -4,12 +4,10 @@
 
 // Package intel supplies IP intelligence to the decision pipeline: GeoIP
 // country and ASN lookups from MaxMind-format (.mmdb) databases, and
-// membership in external IP reputation feeds (plain-text IP/CIDR lists,
-// fetched periodically or read from local files). Everything is loaded into
+// membership in reputation feeds and published crawler lists. IP lists are loaded into
 // memory and swapped atomically, so lookups on the auth hot path never take
 // a lock or touch the disk/network; refresh work happens in the background
-// and a failed refresh keeps the last good data (fail-open, like the rest of
-// Guardian).
+// and a failed refresh keeps the last good data.
 package intel
 
 import (
@@ -18,7 +16,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -40,6 +40,7 @@ type Config struct {
 	ASNDB      string // MaxMind-format ASN database, "" = no ASN data
 	CacheDir   string // persisted copies of URL feeds, "" = no persistence
 	Feeds      []FeedConfig
+	Crawlers   []CrawlerSource
 }
 
 // Info is one IP's intelligence: zero values mean "unknown" (no database
@@ -73,14 +74,16 @@ type FeedHit struct {
 // answers every lookup with "unknown"/"no match", so callers need no checks
 // when intel is unconfigured.
 type Provider struct {
-	country *mmdbFile
-	asn     *mmdbFile
-	feeds   []*feed
+	country  *mmdbFile
+	asn      *mmdbFile
+	feeds    []*feed
+	crawlers map[string]*feed
 
-	cacheDir string
-	client   *http.Client
-	log      *slog.Logger
-	metrics  atomic.Pointer[metrics.Metrics]
+	cacheDir      string
+	client        *http.Client
+	crawlerClient *http.Client
+	log           *slog.Logger
+	metrics       atomic.Pointer[metrics.Metrics]
 
 	// geoFn overrides mmdb lookups in tests.
 	geoFn func(netip.Addr) Info
@@ -100,7 +103,7 @@ type Provider struct {
 // background once Start is called. Returns (nil, nil) when nothing is
 // configured.
 func New(cfg Config, log *slog.Logger) (*Provider, error) {
-	if cfg.LocationDB == "" && cfg.ASNDB == "" && len(cfg.Feeds) == 0 {
+	if cfg.LocationDB == "" && cfg.ASNDB == "" && len(cfg.Feeds) == 0 && len(cfg.Crawlers) == 0 {
 		return nil, nil
 	}
 	p := &Provider{
@@ -137,6 +140,26 @@ func New(cfg Config, log *slog.Logger) (*Provider, error) {
 		}
 		p.feeds = append(p.feeds, f)
 	}
+	if len(cfg.Crawlers) > 0 {
+		p.crawlerClient = &http.Client{
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
+		p.crawlers = make(map[string]*feed, len(cfg.Crawlers))
+		for _, source := range cfg.Crawlers {
+			origin, err := url.Parse(source.URL)
+			if err != nil || origin.Scheme != "https" || origin.Host == "" || origin.User != nil {
+				p.Close()
+				return nil, fmt.Errorf("invalid HTTPS origin for crawler source %q", source.Name)
+			}
+			p.crawlers[source.Name] = &feed{
+				cfg:     FeedConfig{Name: source.Name, URL: source.URL, Refresh: crawlerRefresh},
+				crawler: true,
+			}
+		}
+	}
 	return p, nil
 }
 
@@ -150,7 +173,10 @@ func (p *Provider) Start() {
 		if f.cfg.URL == "" {
 			continue
 		}
-		p.wg.Go(func() { p.refreshLoop(f) })
+		p.wg.Go(func() { p.refreshLoop(f, p.client) })
+	}
+	for _, f := range p.crawlers {
+		p.wg.Go(func() { p.refreshLoop(f, p.crawlerClient) })
 	}
 	p.wg.Go(p.pollLoop)
 }
@@ -181,6 +207,11 @@ func (p *Provider) SeedURLFeedsFrom(old *Provider) {
 		}
 		if st := loaded[feedKey{f.cfg.Name, f.cfg.URL}]; st != nil {
 			f.state.Store(st)
+		}
+	}
+	for name, f := range p.crawlers {
+		if prior := old.crawlers[name]; prior != nil && prior.cfg.URL == f.cfg.URL {
+			f.state.Store(prior.state.Load())
 		}
 	}
 }
@@ -214,16 +245,22 @@ func (p *Provider) SetMetrics(m *metrics.Metrics) {
 
 // refreshLoop drives one URL feed: seed from cache, then fetch on the
 // refresh interval, retrying sooner after failures.
-func (p *Provider) refreshLoop(f *feed) {
-	// A fresh-enough cached copy defers the first fetch to when the cache
-	// would have expired; anything else fetches (almost) immediately.
+func (p *Provider) refreshLoop(f *feed, client *http.Client) {
+	// A fresh reputation cache can defer the first fetch. Crawler disk
+	// snapshots verify matches only, so refresh them promptly to resolve misses.
 	delay := time.Second
 	if mtime := f.loadCache(p.cacheDir); !mtime.IsZero() {
-		if remaining := f.cfg.Refresh - time.Since(mtime); remaining > delay {
+		if remaining := f.cfg.Refresh - time.Since(mtime); !f.crawler && remaining > delay {
 			delay = remaining
 		}
 		p.log.Info("feed loaded from cache", "feed", f.cfg.Name,
 			"entries", f.state.Load().entries, "age", time.Since(mtime).Round(time.Second))
+	} else if f.crawler {
+		// Resume the regular cadence only for a successful live fetch.
+		// A reload can also inherit a disk snapshot or a failed refresh.
+		if st := f.state.Load(); st != nil && st.source == "url" && st.lastError == "" {
+			delay = max(delay, f.cfg.Refresh-time.Since(st.refreshed))
+		}
 	}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
@@ -234,20 +271,33 @@ func (p *Provider) refreshLoop(f *feed) {
 		case <-timer.C:
 		}
 		next := f.cfg.Refresh
-		if err := f.fetch(p.ctx, p.client, p.cacheDir, p.log); err != nil {
+		if err := f.fetch(p.ctx, client, p.cacheDir, p.log); err != nil {
 			if p.ctx.Err() != nil {
 				return // shutting down, the error is just the cancellation
 			}
-			f.lastErr.Store(new(err.Error()))
+			if f.crawler {
+				var failed feedState
+				if previous := f.state.Load(); previous != nil {
+					failed = *previous
+				}
+				failed.lastError = err.Error()
+				f.state.Store(&failed)
+			} else {
+				f.lastErr.Store(new(err.Error()))
+			}
 			p.log.Warn("feed refresh failed, keeping loaded entries",
 				"feed", f.cfg.Name, "url", f.cfg.URL, "err", err)
 			next = min(feedRetryInterval, f.cfg.Refresh)
 		} else {
-			f.lastErr.Store(nil)
+			if !f.crawler {
+				f.lastErr.Store(nil)
+			}
 			st := f.state.Load()
 			p.log.Info("feed refreshed", "feed", f.cfg.Name, "entries", st.entries)
 		}
-		p.reportFeed(f, true)
+		if !f.crawler {
+			p.reportFeed(f, true)
+		}
 		// Jitter both the steady refresh and the retry: a fleet that lost the
 		// feed origin together must not re-hammer it in lockstep.
 		timer.Reset(jitter.Frac(next, jitter.Fraction))
@@ -366,9 +416,10 @@ func (p *Provider) FeedHits(addr netip.Addr) []FeedHit {
 type Status struct {
 	// LocationDB reports the loaded Country or City database; Type carries
 	// which one it actually is (e.g. "GeoLite2-City").
-	LocationDB *DBStatus    `json:"location_db,omitempty"`
-	ASNDB      *DBStatus    `json:"asn_db,omitempty"`
-	Feeds      []FeedStatus `json:"feeds"`
+	LocationDB *DBStatus       `json:"location_db,omitempty"`
+	ASNDB      *DBStatus       `json:"asn_db,omitempty"`
+	Feeds      []FeedStatus    `json:"feeds"`
+	Crawlers   []CrawlerStatus `json:"crawler_sources,omitempty"`
 }
 
 func (p *Provider) Status() Status {
@@ -386,6 +437,11 @@ func (p *Provider) Status() Status {
 	for _, f := range p.feeds {
 		s.Feeds = append(s.Feeds, f.status())
 	}
+	now := time.Now()
+	for _, f := range p.crawlers {
+		s.Crawlers = append(s.Crawlers, f.crawlerStatus(now))
+	}
+	sort.Slice(s.Crawlers, func(i, j int) bool { return s.Crawlers[i].Name < s.Crawlers[j].Name })
 	return s
 }
 

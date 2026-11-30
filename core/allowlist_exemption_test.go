@@ -49,7 +49,7 @@ defaults:
     ips: [ "192.0.2.66", "198.51.100.66" ]
     uas: [ DeniedClient ]
     paths: [ "/deny-path", "/exempt/deny-path" ]
-  verified_bots: { bots: [ { name: googlebot } ] }
+  verified_bots: { bots: [ { name: googlebot } ], spoof_action: deny }
   pow:
     enabled: %t
     base_difficulty: 1
@@ -89,6 +89,63 @@ domains:
 		fwd: map[string][]string{"crawl.googlebot.com": {"198.51.100.42"}},
 	})
 	return e
+}
+
+func TestOmittedSpoofActionKeepsWAFAndPoW(t *testing.T) {
+	rules := filepath.Join(t.TempDir(), "rules.yaml")
+	if err := os.WriteFile(rules, []byte(`rules: [{id: deny-path, action: deny, keywords: ["/deny-path"]}]`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := loadTestConfig(t, fmt.Sprintf(`
+store: {backend: memory}
+signing_key_file: test.key
+defaults:
+  verified_bots:
+    bots: [{name: googlebot}]
+  pow: {enabled: true, base_difficulty: 1, max_difficulty: 6}
+  waf:
+    rules: {enabled: true, files: [%q]}
+    ip_behaviour: {enabled: true, thresholds: {bot_spoof: 1/min}}
+domains:
+  strict.test:
+    verified_bots: {spoof_action: deny}
+    paths:
+      "/public/": {}
+      "/lenient/":
+        verified_bots: {spoof_action: continue}
+`, rules))
+	st := store.NewMemory()
+	t.Cleanup(func() { st.Close() })
+	key, err := pow.LoadOrCreateKey(filepath.Join(t.TempDir(), "key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := NewEngine(cfg, st, pow.NewManager(key, st), slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(e.Close)
+	e.BotVerifier().SetResolver(&stubResolver{})
+
+	r := req("default.test", "198.51.100.44", "/items", googlebotUA)
+	if d := e.Evaluate(t.Context(), r); d.Action != ActionChallenge || d.PoWExemption != "" || len(d.Events) != 0 {
+		t.Fatalf("default mismatch = %+v", d)
+	}
+	if _, blocked, err := e.BlockStatus(t.Context(), r.RemoteAddr); err != nil || blocked {
+		t.Fatalf("default mismatch scored a block: blocked=%t err=%v", blocked, err)
+	}
+	r = req("default.test", "198.51.100.44", "/deny-path", googlebotUA)
+	if d := e.Evaluate(t.Context(), r); d.Action != ActionDeny || d.Reason != "waf:deny-path" {
+		t.Fatalf("default mismatch concealed WAF deny: %+v", d)
+	}
+	r = req("strict.test", "198.51.100.45", "/lenient/items", googlebotUA)
+	if d := e.Evaluate(t.Context(), r); d.Action != ActionChallenge || d.PoWExemption != "" {
+		t.Fatalf("explicit continue override = %+v", d)
+	}
+	r = req("strict.test", "198.51.100.45", "/public/items", googlebotUA)
+	if d := e.Evaluate(t.Context(), r); d.Action != ActionDeny || d.Reason != "bot_spoof:googlebot" {
+		t.Fatalf("inherited strict policy = %+v", d)
+	}
 }
 
 func sourceRequest(source, suffix string) *RequestContext {

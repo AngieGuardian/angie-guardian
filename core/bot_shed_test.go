@@ -212,6 +212,7 @@ signing_key_file: test.key
 defaults:
  verified_bots:
   bots: [{name: googlebot, domains: [example.org]}]
+  spoof_action: deny
  pow: {enabled: true, base_difficulty: 1, max_difficulty: 6}
 `)
 	if err := e.Reload(cfg); err != nil {

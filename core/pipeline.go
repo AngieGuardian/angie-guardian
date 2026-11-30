@@ -118,14 +118,13 @@ func (denylistStage) Evaluate(_ context.Context, req *RequestContext, env *stage
 
 // verifiedBotStage — verified crawler allowlist. A UA allowlist entry like
 // "Googlebot" is spoofable by anyone; this stage instead exempts a client
-// claiming a configured bot UA only after its IP reverse-DNS + forward-
-// confirms to the bot's published domains (see core/botverify; results are
-// cached in the shared store, so DNS is paid once per IP, not per request).
+// claiming a configured bot UA after checking its IP against the bot's
+// published ranges or forward-confirming its reverse DNS.
 //
 // It runs after static lists and grants only a PoW exemption. Genuine
 // crawlers still encounter bans, honeypots, WAF and other deny policies.
-// Definitive verification failures follow spoof_action; transient DNS errors
-// prove nothing and fall through unverified.
+// Definitive failures follow spoof_action. Unavailable sources leave the
+// request unverified.
 type verifiedBotStage struct{}
 
 func (verifiedBotStage) Name() string { return "verified_bot" }
@@ -133,17 +132,28 @@ func (verifiedBotStage) Name() string { return "verified_bot" }
 func (verifiedBotStage) Evaluate(ctx context.Context, req *RequestContext, env *stageEnv) (*Decision, error) {
 	vb := &env.domain.VerifiedBots
 	bot := vb.match(req.LowerUA())
-	if bot == nil || env.bots == nil {
+	if bot == nil {
 		return nil, nil
 	}
-	res := env.bots.Verify(ctx, req.RemoteAddr, botverify.Options{
-		Timeout:     vb.DNSTimeout.Std(),
-		CacheTTL:    vb.CacheTTL.Std(),
-		NegativeTTL: vb.NegativeTTL.Std(),
-	})
-	outcome := classifyBotIdentity(bot, res.Status, res.MatchesDomains(bot.domainsLower), env)
+	var matches, definitive bool
+	if bot.crawlerSource != "" {
+		addr, _ := netip.ParseAddr(req.RemoteAddr)
+		matches, definitive = env.intel.CrawlerMatch(bot.crawlerSource, addr)
+	} else {
+		if env.bots == nil {
+			return nil, nil
+		}
+		res := env.bots.Verify(ctx, req.RemoteAddr, botverify.Options{
+			Timeout:     vb.DNSTimeout.Std(),
+			CacheTTL:    vb.CacheTTL.Std(),
+			NegativeTTL: vb.NegativeTTL.Std(),
+		})
+		matches = res.MatchesDomains(bot.domainsLower)
+		definitive = res.Status != botverify.StatusError
+	}
+	outcome := classifyBotIdentity(bot, matches, definitive, env)
 	env.metrics.BotVerification(bot.Name, outcome)
-	if outcome == "spoof" && vb.SpoofAction != "continue" {
+	if outcome == "spoof" && vb.SpoofAction == "deny" {
 		return &Decision{Action: ActionDeny, Reason: "bot_spoof:" + bot.Name, Events: []Event{{Type: EventBotSpoof, Detail: bot.Name}}}, nil
 	}
 	return nil, nil
@@ -151,15 +161,15 @@ func (verifiedBotStage) Evaluate(ctx context.Context, req *RequestContext, env *
 
 // classifyBotIdentity applies current policy to raw identity. Both paths use
 // this helper; exemption state is request-local, never a cached allow verdict.
-func classifyBotIdentity(bot *BotConfig, status botverify.Status, matches bool, env *stageEnv) string {
-	if status == botverify.StatusConfirmed && matches {
+func classifyBotIdentity(bot *BotConfig, matches, definitive bool, env *stageEnv) string {
+	if !definitive {
+		return "error"
+	}
+	if matches {
 		if env.powExemption == "" || env.powExemption == "header_exemption" {
 			env.powExemption = "verified_bot:" + bot.Name
 		}
 		return "verified"
-	}
-	if status == botverify.StatusError {
-		return "error"
 	}
 	return "spoof"
 }

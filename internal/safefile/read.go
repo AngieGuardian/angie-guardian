@@ -14,22 +14,30 @@ import (
 // Read returns at most max bytes. It checks both metadata and the actual read
 // so a concurrently replaced or growing file cannot bypass the limit.
 func Read(path string, max int64) ([]byte, error) {
+	raw, _, err := ReadWithInfo(path, max)
+	return raw, err
+}
+
+// ReadWithInfo returns the metadata for the same open file as the bytes.
+func ReadWithInfo(path string, max int64) ([]byte, os.FileInfo, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer f.Close()
-	if st, err := f.Stat(); err != nil {
-		return nil, err
-	} else if st.Size() > max {
-		return nil, fmt.Errorf("%s exceeds the %d-byte size limit", path, max)
+	st, err := f.Stat()
+	if err != nil {
+		return nil, nil, err
+	}
+	if st.Size() > max {
+		return nil, nil, fmt.Errorf("%s exceeds the %d-byte size limit", path, max)
 	}
 	raw, err := io.ReadAll(io.LimitReader(f, max+1))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if int64(len(raw)) > max {
-		return nil, fmt.Errorf("%s exceeds the %d-byte size limit", path, max)
+		return nil, nil, fmt.Errorf("%s exceeds the %d-byte size limit", path, max)
 	}
-	return raw, nil
+	return raw, st, nil
 }

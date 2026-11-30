@@ -110,7 +110,15 @@ defaults:
   # verified_bots is granted per domain (below) like production, never in
   # defaults: a confirmed crawler identity grants only a PoW exemption.
 
+reputation:
+  cache_dir: /etc/guardian/e2e-crawlers
+
 domains:
+  crawler.localhost:
+    verified_bots:
+      bots: [{name: duckduckbot}]
+    waf:
+      rules: { files: [ /etc/guardian/rules.d/exemption.yaml ] }
   # Fictional machine-client fixtures: every exemption retains security checks.
   ua-exempt.localhost:
     allowlist: { uas: [ FixtureMachine ] }
@@ -135,8 +143,7 @@ domains:
   # per-path overlay disabling PoW under /api/ (the WAF stays active there).
   localhost:
     pow: { enabled: true }
-    # Kept in sync with guardian.docker.yaml. Inert in the e2e suite: no test
-    # claims a crawler UA, and the compose network has no real crawler rDNS.
+    # The public starter's DNS presets do not need live crawler DNS in tests.
     verified_bots:
       bots:
         - name: googlebot

@@ -33,7 +33,7 @@ features:
     linkText: See benchmark results
   - icon: 🌍
     title: Origin intelligence
-    details: Verified crawler allowlisting by <b>rDNS identity</b> (never forgeable User-Agents), GeoIP country/ASN scoping, and external IP reputation feeds with background refresh and fail-open semantics.
+    details: Crawler verification by <b>forward-confirmed DNS or published IP ranges</b>, GeoIP country/ASN scoping, and external IP reputation feeds with background refresh and fail-open semantics.
   - icon: 📈
     title: Statistical anomaly scoring
     details: <code>guardian-train</code> learns domain and route/method baselines offline; the <b>sub-microsecond online scorer</b> rates unvouched requests and drives dynamic challenge escalation.
