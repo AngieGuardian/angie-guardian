@@ -16,7 +16,7 @@ configurable per domain, so one instance can protect multiple vhosts.
 - **Hot-reloadable WAF:** literal and RE2 regex rules for paths, queries,
   User-Agents, headers, and HTTP methods.
 - **Adaptive bot defence:** behavioural scoring, honeypots, IP blocking,
-  GeoIP/reputation checks, and verified-bot DNS validation.
+  GeoIP/reputation checks, and crawler verification by DNS or published IP lists.
 - **Proof-of-work passes:** adaptive SHA-256 browser challenges by default,
   with optional fleet-default or per-domain memory-hard Argon2id, followed by an
   Ed25519-signed cookie (7-day default, configurable up to
@@ -103,12 +103,13 @@ Guardian offers two ways to run, sharing one decision core:
 - **Sidecar (default, full-featured).** A Go daemon wired into Angie with
   stock `auth_request` directives. This is the complete implementation:
   proof-of-work and behavioural IP blocking use the shared store it owns;
-  anomaly scoring and verified-bot DNS are also sidecar-only. Start here.
+  anomaly scoring and crawler verification are also sidecar-only. Start here.
 - **WASM module (optional, stateless WAF).** The store-free checks (allowlist,
   denylist, honeypot, WAF rules with literal/regex matchers) are compiled to
   WebAssembly and run in-process inside Angie via its WASM support, for
   operators who prefer that integration. It is stateless WAF-only: proof-of-work, behavioural blocking,
-  anomaly scoring and verified-bot DNS checks need the sidecar. Build it with `make wasm`; see the
+  anomaly scoring and crawler verification need the sidecar. Build it with
+  `make wasm`; see the
   "WASM module" section of [USAGE.md](USAGE.md).
 
 Both paths share the same store-free matching logic and continue to the backend

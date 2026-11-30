@@ -315,8 +315,8 @@ defaults:
 	if vb.DNSTimeout.Std() != time.Second || vb.CacheTTL.Std() != 12*time.Hour || vb.NegativeTTL.Std() != time.Hour {
 		t.Errorf("defaults not applied: %v / %v / %v", vb.DNSTimeout.Std(), vb.CacheTTL.Std(), vb.NegativeTTL.Std())
 	}
-	if vb.SpoofAction != "deny" {
-		t.Errorf("spoof_action = %q, want default deny", vb.SpoofAction)
+	if vb.SpoofAction != "continue" {
+		t.Errorf("spoof_action = %q, want default continue", vb.SpoofAction)
 	}
 
 	g := vb.match("mozilla/5.0 (compatible; googlebot/2.1; +http://www.google.com/bot.html)")
@@ -351,6 +351,47 @@ defaults:
 
 	if _, ok := cfg.Defaults.WAF.IPBehaviour.Thresholds["bot_spoof"]; !ok {
 		t.Error("default thresholds should include bot_spoof")
+	}
+}
+
+func TestCrawlerPresetScopesAndSpoofDefaults(t *testing.T) {
+	cfg := loadTestConfig(t, `
+defaults:
+  verified_bots:
+    bots: [{name: googlebot}]
+domains:
+  strict.test:
+    verified_bots: {spoof_action: deny, bots: [{name: duckduckbot}]}
+    paths:
+      "/public/":
+        verified_bots: {spoof_action: continue}
+  mixed.test:
+    paths:
+      "/crawl/":
+        verified_bots: {bots: [{name: DuckDuckBot}]}
+  custom.test:
+    verified_bots:
+      bots: [{name: duckduckbot, uas: [CustomCrawler], domains: [crawler.local]}]
+`)
+	cases := []struct{ host, uri, ua, action, source string }{
+		{"plain.test", "/", "googlebot/2.1", "continue", ""},
+		{"strict.test", "/", "duckduckbot/1.1", "deny", "duckduckbot"},
+		{"strict.test", "/public/page", "duckduckbot/1.1", "continue", "duckduckbot"},
+		{"mixed.test", "/crawl/page", "duckduckbot/1.1", "continue", "duckduckbot"},
+		{"custom.test", "/", "customcrawler", "continue", ""},
+	}
+	for _, tc := range cases {
+		verified := cfg.ConfigFor(tc.host, tc.uri).VerifiedBots
+		bot := verified.match(tc.ua)
+		if bot == nil || bot.crawlerSource != tc.source || verified.SpoofAction != tc.action {
+			t.Errorf("%s%s: bot = %+v, spoof action = %q", tc.host, tc.uri, bot, verified.SpoofAction)
+		}
+	}
+	if sources := cfg.IntelConfig().Crawlers; len(sources) != 1 || sources[0].URL != "https://duckduckgo.com/duckduckbot.json" {
+		t.Fatalf("enabled sources = %+v", sources)
+	}
+	if sources := loadTestConfig(t, `defaults: {verified_bots: {bots: [{name: googlebot}]}}`).IntelConfig().Crawlers; len(sources) != 0 {
+		t.Fatalf("DNS preset enabled a published source: %+v", sources)
 	}
 }
 

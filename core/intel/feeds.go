@@ -6,6 +6,7 @@ package intel
 
 import (
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -50,6 +51,7 @@ const feedRetryInterval = 5 * time.Minute
 // feed is one live feed: config plus the atomically swapped parsed state.
 type feed struct {
 	cfg     FeedConfig
+	crawler bool
 	state   atomic.Pointer[feedState]
 	lastErr atomic.Pointer[string]
 
@@ -64,6 +66,7 @@ type feedState struct {
 	entries   int
 	refreshed time.Time
 	source    string // "url", "file" or "cache"
+	lastError string // crawler refresh error, published with the list it affects
 }
 
 // FeedStatus is the admin-API view of one feed.
@@ -106,7 +109,17 @@ func (f *feed) status() FeedStatus {
 // nothing is suspicious is an operator's own local file on its very first load:
 // an empty file: feed is a legitimate "nothing listed yet".
 func (f *feed) install(raw []byte, source string, now time.Time) (int, error) {
-	prefixes, invalid := ParseList(raw)
+	var prefixes []netip.Prefix
+	var invalid int
+	if f.crawler {
+		var err error
+		prefixes, err = parseCrawlerPrefixes(raw)
+		if err != nil {
+			return 0, err
+		}
+	} else {
+		prefixes, invalid = ParseList(raw)
+	}
 	if len(prefixes) == 0 && invalid > 0 {
 		return 0, fmt.Errorf("no valid entries (%d invalid lines): not an IP list?", invalid)
 	}
@@ -147,6 +160,10 @@ func (f *feed) cachePath(cacheDir string) string {
 	if cacheDir == "" || f.cfg.URL == "" {
 		return ""
 	}
+	if f.crawler {
+		origin := sha256.Sum256([]byte(f.cfg.URL))
+		return filepath.Join(cacheDir, fmt.Sprintf("%s-crawler-%x.json", f.cfg.Name, origin[:8]))
+	}
 	return filepath.Join(cacheDir, f.cfg.Name+".list")
 }
 
@@ -167,12 +184,16 @@ func (f *feed) fetch(ctx context.Context, client *http.Client, cacheDir string, 
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("unexpected status %s", resp.Status)
 	}
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxFeedBody+1))
+	limit := f.bodyLimit()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return err
 	}
-	if len(raw) > maxFeedBody {
-		return fmt.Errorf("body exceeds %d bytes", maxFeedBody)
+	if int64(len(raw)) > limit {
+		return fmt.Errorf("body exceeds %d bytes", limit)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	invalid, err := f.install(raw, "url", time.Now())
 	if err != nil {
@@ -201,18 +222,24 @@ func (f *feed) loadCache(cacheDir string) time.Time {
 	if path == "" {
 		return time.Time{}
 	}
-	raw, err := safefile.Read(path, maxFeedBody)
+	raw, info, err := safefile.ReadWithInfo(path, f.bodyLimit())
 	if err != nil {
 		return time.Time{}
 	}
-	st, err := os.Stat(path)
-	if err != nil {
+	if f.crawler && info.ModTime().After(time.Now()) {
 		return time.Time{}
 	}
-	if _, err := f.install(raw, "cache", st.ModTime()); err != nil {
+	if _, err := f.install(raw, "cache", info.ModTime()); err != nil {
 		return time.Time{}
 	}
-	return st.ModTime()
+	return info.ModTime()
+}
+
+func (f *feed) bodyLimit() int64 {
+	if f.crawler {
+		return maxCrawlerBody
+	}
+	return maxFeedBody
 }
 
 // loadFile reports an attempt when reading fails or the file needs parsing.

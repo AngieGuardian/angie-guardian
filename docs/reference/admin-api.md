@@ -520,9 +520,12 @@ learned frequencies and raw baseline values are never returned.
 
 The state of the IP-intelligence sources: which GeoIP databases are loaded
 (type, build date) and every reputation feed's entry count, last refresh,
-and last error. Returns `{"enabled": false}` when neither
-[`geoip`](/reference/configuration#geoip) nor
-[`reputation`](/reference/configuration#reputation) is configured.
+and last error. When a published-IP crawler preset is enabled,
+`crawler_sources` lists its source URL, usability, entry count, last
+successful refresh, and latest error if present. `loaded_from` is `url` for a
+live fetch or `cache` for a disk snapshot. `usable: true` means listed
+addresses can be verified. Definitive misses require a fresh live list.
+Returns `{"enabled": false}` when there are no intelligence sources.
 
 ```json
 {"enabled":true,"intel":{
@@ -530,7 +533,10 @@ and last error. Returns `{"enabled": false}` when neither
                  "type":"GeoLite2-Country","built":"2026-07-01T00:00:00Z"},
   "feeds":[{"name":"firehol-level1","action":"deny","loaded":true,
             "loaded_from":"url","entries":6512,
-            "last_refresh":"2026-07-10T06:00:00Z"}]}}
+            "last_refresh":"2026-07-10T06:00:00Z"}],
+  "crawler_sources":[{"name":"duckduckbot","source":"https://duckduckgo.com/duckduckbot.json",
+                      "usable":true,"loaded_from":"url","entries":486,
+                      "last_refresh":"2026-11-30T06:00:00Z"}]}}
 ```
 
 ### `GET /admin/intel/{ip}`

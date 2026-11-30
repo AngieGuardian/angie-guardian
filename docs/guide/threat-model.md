@@ -10,7 +10,7 @@ to make automated abuse more expensive.
 | --- | --- |
 | Scrapers and automated login attempts | Proof of work can challenge every visitor without a valid pass or only traffic flagged by policy. Repeated unsolved challenges increase the difficulty and can lead to a temporary IP block. |
 | Scanners and malicious URLs | WAF rules check paths, query strings and headers for patterns such as dotfile probes and injection attempts. Behavioural scoring can block repeat offenders. |
-| Bots impersonating trusted crawlers | Guardian checks DNS identity before exempting a crawler from PoW. Deny rules and active blocks still apply. |
+| Bots impersonating trusted crawlers | Guardian verifies the crawler’s User-Agent and source IP before exempting it from PoW. Deny rules and active blocks still apply. |
 | Abuse from known networks | GeoIP rules and reputation feeds can deny or challenge requests by country, network or IP range. |
 | Challenge replay | Guardian binds each challenge to its host and client and tracks redemption to prevent reuse. A successful solve earns a signed cookie with a limited lifetime. |
 

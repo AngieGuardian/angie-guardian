@@ -110,6 +110,11 @@ func runSuite(m *testing.M) int {
 		return 1
 	}
 	tlsRoots = roots
+	crawlerCache := filepath.Join(tlsDir, "duckduckbot.json")
+	if err := os.WriteFile(crawlerCache, []byte(`{"prefixes":[{"ipv4Prefix":"192.0.2.25/32"}]}`), 0o644); err != nil {
+		fmt.Fprintln(os.Stderr, "e2e: write crawler cache fixture:", err)
+		return 1
+	}
 
 	c, err := compose.NewDockerCompose("../../deploy/docker/compose.e2e.yaml")
 	if err != nil {
@@ -153,11 +158,12 @@ func runSuite(m *testing.M) int {
 	}
 	backend = fmt.Sprintf("http://127.0.0.1:%d", backendPort)
 	stack = stack.WithEnv(map[string]string{
-		"GUARDIAN_SITE_PORT":  strconv.Itoa(sitePort),
-		"GUARDIAN_TLS_PORT":   strconv.Itoa(tlsPort),
-		"GUARDIAN_TLS_CERT":   tlsCertPath,
-		"GUARDIAN_TLS_KEY":    tlsKeyPath,
-		"GUARDIAN_ADMIN_PORT": strconv.Itoa(adminPort),
+		"GUARDIAN_SITE_PORT":         strconv.Itoa(sitePort),
+		"GUARDIAN_TLS_PORT":          strconv.Itoa(tlsPort),
+		"GUARDIAN_TLS_CERT":          tlsCertPath,
+		"GUARDIAN_TLS_KEY":           tlsKeyPath,
+		"GUARDIAN_ADMIN_PORT":        strconv.Itoa(adminPort),
+		"GUARDIAN_E2E_CRAWLER_CACHE": crawlerCache,
 		// The auth hot path is published so the attack-mode test can drive
 		// /challenge directly from synthetic client IPs (trusted_proxy: true).
 		"GUARDIAN_AUTH_PORT":    strconv.Itoa(authPort),

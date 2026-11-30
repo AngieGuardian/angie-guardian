@@ -1,99 +1,77 @@
 # Bots, GeoIP & Reputation
 
-Three features decide who gets in based on **who the client is** rather than
-what it sends: verified search crawlers (rDNS identity instead of a forgeable
-User-Agent), GeoIP scoping (country and ASN), and external IP reputation
-feeds.
+Guardian verifies search crawlers and applies network policy by country,
+ASN, or IP reputation.
 
-## Search crawlers: verified_bots, not allowlist.uas
+## Search crawlers {#search-crawlers-verified-bots-not-allowlist-uas}
 
-Search crawlers won't solve a PoW puzzle, so they need an allowlist entry or
-your site drops out of the index. **Do not** allowlist them by User-Agent
-(`allowlist.uas: [ Googlebot ]`): the UA string is freely forgeable, and such
-an entry lets any scraper skip PoW by claiming to be
-Googlebot. Guardian refuses to load a config where an `allowlist.uas` entry
-overlaps a configured bot for exactly this reason.
-
-Instead, `verified_bots` exempts a crawler from PoW only after proving its identity the
-way the search engines themselves document:
-
-1. reverse-DNS (PTR) lookup on the client IP;
-2. the returned hostname must be under one of the bot's published domains
-   (e.g. `crawl-66-249-66-1.googlebot.com`);
-3. forward-confirm: that hostname must resolve back to the same IP, so an
-   attacker who controls the PTR of their own IP space can't fake step 2.
+Search crawlers cannot solve browser challenges. Enable the presets you want
+on each public site:
 
 ```yaml
 domains:
-  example.com:                     # scope to the domains you want crawled: a
-    verified_bots:                 # confirmed identity grants a PoW exemption,
-      bots:                        # not authorization for every vhost
-        - name: googlebot          # presets: googlebot, google-special,
-        - name: bingbot            #   bingbot, applebot, yandexbot, baiduspider
-        - name: mybot              # custom bots: spell out both fields
-          uas: [ "MyBot/1.0" ]
-          domains: [ "crawler.example.net" ]
-      spoof_action: deny           # or: continue
+  example.com:
+    verified_bots:
+      bots:
+        - name: googlebot
+        - name: bingbot
+        - name: duckduckbot
 ```
 
-::: tip Google's three crawler categories
-The presets keep Google's rDNS categories apart deliberately. `googlebot`
-verifies under `googlebot.com` only, the published domain for its **common
-crawlers** (everything presenting a Googlebot UA). The **special-case
-crawlers** (AdsBot, Mediapartners-Google, APIs-Google) verify under
-`google.com` via the separate `google-special` preset; enable it if you run
-Google Ads, since AdsBot can't solve PoW and blocking it hurts ad quality.
-Google's **user-triggered fetchers** (Feedfetcher, Read-Aloud, Apps Script)
-are deliberately not a preset: third parties can point them at any site on
-demand, so allowlisting them is an explicit operator decision.
-:::
+Guardian checks the User-Agent and source address together. Googlebot and
+Bingbot use forward-confirmed reverse DNS. DuckDuckBot uses
+[DuckDuckGo's published IP list](https://duckduckgo.com/duckduckbot.json).
+Verified identity grants a PoW exemption. Denylists, active bans, honeypots,
+WAF denies, and GeoIP and reputation denies still apply.
 
-A verified crawler receives `pow_exemption: verified_bot:<name>` and skips
-PoW and challenge-only outcomes. Denylists, existing bans, honeypots, WAF
-deny/block rules and other security denies remain enforceable. The final
-action/reason describe the actual outcome, such as `deny` / `waf:<rule-id>`.
-A confirmed identity does not authorize application operations.
+By default, `spoof_action: continue` sends an unverified request through
+normal policy without a crawler exemption. To reject definitive mismatches,
+set `spoof_action: deny` under `verified_bots`. This records a `bot_spoof` event
+on the normal request path. An unavailable verification source leaves the
+request unverified under either setting. Configure crawlers under
+`verified_bots`; User-Agent strings in `allowlist.uas` are forgeable.
 
-A client that claims a listed UA but **definitively** fails verification (no
-PTR record, or rDNS belonging to someone else) is an impostor: with
-`spoof_action: deny` (the default) it is rejected and emits a `bot_spoof`
-event, and when `waf.ip_behaviour.enabled`, 5/min blocks the IP (tune under
-`waf.ip_behaviour.thresholds`). With `continue` it is simply not allowlisted
-and the normal WAF/PoW pipeline applies. Transient DNS failures prove nothing
-and fall through unverified, so a flaky resolver can neither block Googlebot
-nor admit a scraper.
+### DNS-based presets
 
-Verification costs two DNS lookups (budget: `dns_timeout`, default 1s) the
-first time an IP claims a bot UA; the result is cached in the shared store
-(`cache_ttl` 12h for confirmed crawlers, `negative_ttl` 1h for impostors, both
-capped at one year / `8760h`), so the hot path stays DNS-free. In-flight
-lookups are deduplicated per IP and capped process-wide, degrading to
-"unverified" under a spoof flood rather than amplifying it into a DNS storm.
-Guardian also retains up to 8,192 identity results in a bounded local cache.
-Normal evaluation checks that cache first, then the configured store, then
-DNS. Loading a stored result preserves its remaining lifetime; reading it
-never renews expiry. The store backend and on-disk cache format are unchanged.
-Raw identity is shared across domain scopes, while each request applies the
-current bot domains and spoof policy, including after a configuration reload.
+`googlebot` verifies Google's common crawlers under `googlebot.com`.
+`google-special` covers AdsBot, Mediapartners-Google, and APIs-Google under
+`google.com`. User-triggered fetchers require their own explicit policy.
+For a custom DNS crawler, set both `uas` and `domains`.
 
-Under saturation, Guardian consults only the local cache: no DNS, store access,
-or waiting for another verification. A fresh confirmed crawler still encounters
-security denies and needs a valid PoW token or an explicit WAF allow for overload
-admission. Definitive impostors follow `spoof_action`; unknown, expired,
-transient-error or contended identities are shed. The auth response marks
-`action=shed`, which the Angie configuration presents as HTTP 503. Restarted
-instances and replicas warm their own cache through normal traffic; a cold
-instance sheds unknown crawler claims even if another replica has verified them.
-No background DNS refresh or cache scan runs on the overload path.
+On a cache miss, Guardian checks the PTR hostname and resolves it forward to
+the original IP. It caches the result locally and in the shared store.
+`dns_timeout` defaults to 1 second, `cache_ttl` to 12 hours, and
+`negative_ttl` to 1 hour. Concurrent lookups for the same IP share one check.
+Cached results keep their original expiry, and each request applies the
+current domain and path policy.
 
-Watch verification via `guardian_bot_verifications_total{bot,result}`, local
-lookups via `guardian_bot_cache_lookups_total{path,outcome}`, and resident entries
-via `guardian_bot_cache_entries`.
+### Published IP lists
 
-DuckDuckBot publishes a static IP list instead of rDNS domains; allowlist it
-with `allowlist.ips`.
+Guardian refreshes the DuckDuckBot list in the background about every 12 hours,
+with earlier retries on failure. A good list can verify matching addresses for
+up to 48 hours after the last successful fetch. A miss is definitive only
+with a live list fetched within 14 hours and with no later refresh error.
 
-Every field: [verified_bots reference](/reference/configuration#verified-bots).
+Add this top-level setting to keep enabled published-IP crawler lists across
+restarts:
+
+```yaml
+reputation:
+  cache_dir: /var/lib/guardian/feeds
+```
+
+Guardian uses cached matches while it refreshes promptly after startup or a
+reload that inherits a disk-only snapshot.
+
+Check `GET /admin/intel` for the source's usability, last refresh, and last error.
+The decision field `pow_exemption: verified_bot:<name>` identifies a verified
+crawler. Prometheus reports verification outcomes in
+`guardian_bot_verifications_total{bot,result}`. For DNS caches, see the
+[metrics reference](/reference/metrics#blocking-and-bots).
+
+Under overload, Guardian only uses local identity data. Unknown or expired
+identities can receive an HTTP 503. A verified crawler still needs an explicit
+WAF allow or a valid PoW token to be admitted through the overload path.
 
 ## GeoIP scoping
 
@@ -204,10 +182,9 @@ domains:
 
 Where it sits in the pipeline matters:
 
-- **Deny** verdicts fire right after the static denylist. A PoW token never
-  rides past them; only an rDNS-verified crawler does.
-- **Challenge** verdicts fire after the PoW token check, so a listed client
-  solves once and then browses normally until its token expires.
+- **Deny** verdicts apply to every request, including verified crawlers and
+  clients with a PoW pass.
+- **Challenge** verdicts respect a valid PoW pass or exemption.
 
 Semantics worth knowing:
 
@@ -275,14 +252,14 @@ domains.
 ## Watching it run
 
 - `guardian_feed_entries` and `guardian_feed_refresh_total` in `/metrics`
-  track feed health; `guardian_bot_verifications_total` tracks crawler
+  track reputation feeds. `guardian_bot_verifications_total` tracks crawler
   verification outcomes.
-- `GET /admin/intel` reports the loaded GeoIP databases and every feed's
-  entry count, last refresh, and last error.
+- `GET /admin/intel` reports the loaded GeoIP databases and feed health,
+  including published crawler sources.
 - `GET /admin/intel/<ip>` answers "what would Guardian make of this IP?":
   country, ASN, and feed membership.
-- The [reporting dashboard](/guide/admin#the-reporting-dashboard) shows the
-  same in its IP intelligence panel.
+- The [reporting dashboard](/guide/admin#the-reporting-dashboard) shows GeoIP
+  databases and reputation feeds. Check `/admin/intel` for crawler source health.
 
 ## Next steps
 

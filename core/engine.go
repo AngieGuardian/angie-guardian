@@ -1045,15 +1045,22 @@ func (e *Engine) ShedDecisionWithReason(req *RequestContext) (ShedVerdict, strin
 	// cache miss would add store reads or DNS to the overload path.
 	vb := &dcfg.VerifiedBots
 	if bot := vb.match(req.LowerUA()); bot != nil {
-		identity, ok := e.bots.LookupCached(req.RemoteAddr)
-		if !ok {
-			return ShedReject, "admission:max_inflight"
+		var matches, definitive bool
+		if bot.crawlerSource != "" {
+			addr, _ := netip.ParseAddr(req.RemoteAddr)
+			matches, definitive = env.intel.CrawlerMatch(bot.crawlerSource, addr)
+		} else {
+			identity, ok := e.bots.LookupCached(req.RemoteAddr)
+			if ok {
+				matches = identity.MatchesDomains(bot.domainsLower)
+				definitive = identity.Status() != botverify.StatusError
+			}
 		}
-		outcome := classifyBotIdentity(bot, identity.Status(), identity.MatchesDomains(bot.domainsLower), env)
+		outcome := classifyBotIdentity(bot, matches, definitive, env)
 		if outcome == "error" {
 			return ShedReject, "admission:max_inflight"
 		}
-		if outcome == "spoof" && vb.SpoofAction != "continue" {
+		if outcome == "spoof" && vb.SpoofAction == "deny" {
 			return ShedDeny, "bot_spoof:" + bot.Name
 		}
 	}

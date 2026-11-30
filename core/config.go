@@ -646,9 +646,8 @@ type GeoIPConfig struct {
 // ReputationFeeds is the global list of external IP reputation feeds. Feeds
 // are defined once here; each domain opts in via reputation.enabled.
 type ReputationFeeds struct {
-	// CacheDir persists the last good copy of every URL feed, so a restart
-	// enforces yesterday's list immediately instead of nothing until the
-	// first fetch completes. Strongly recommended when URL feeds are used.
+	// CacheDir persists the last good lists from URL reputation feeds and
+	// enabled published-IP crawler presets.
 	CacheDir string       `yaml:"cache_dir"`
 	Feeds    []FeedConfig `yaml:"feeds"`
 }
@@ -707,12 +706,8 @@ type pathOverride struct {
 	cfg    *DomainConfig
 }
 
-// VerifiedBotsConfig allowlists well-known crawlers by verified identity
-// instead of by their (freely forgeable) User-Agent string: a client whose
-// UA claims a listed bot is PoW-exempt only if its IP reverse-DNS + forward-
-// confirms to one of the bot's published domains (core/botverify). A client
-// that claims the UA but definitively fails verification is an impostor and
-// is handled per SpoofAction.
+// VerifiedBotsConfig grants a PoW exemption after a matching User-Agent and
+// verification by forward-confirmed DNS or the crawler's published IP list.
 type VerifiedBotsConfig struct {
 	Bots []BotConfig `yaml:"bots"`
 	// DNSTimeout is the total DNS budget for one first-sight verification;
@@ -720,9 +715,8 @@ type VerifiedBotsConfig struct {
 	DNSTimeout  Duration `yaml:"dns_timeout"`
 	CacheTTL    Duration `yaml:"cache_ttl"`
 	NegativeTTL Duration `yaml:"negative_ttl"`
-	// SpoofAction is what happens to a proven impostor: "deny" (default)
-	// rejects and scores a bot_spoof event; "continue" just withholds the
-	// crawler PoW exemption and lets the rest of the pipeline handle the request.
+	// SpoofAction handles definitive mismatches. "continue" is the default.
+	// "deny" rejects and records a bot_spoof event on the normal request path.
 	SpoofAction string `yaml:"spoof_action"`
 }
 
@@ -734,11 +728,12 @@ type BotConfig struct {
 	UAs     []string `yaml:"uas"`
 	Domains []string `yaml:"domains"`
 
-	uasLower     []string
-	domainsLower []string
+	uasLower      []string
+	domainsLower  []string
+	crawlerSource string
 }
 
-// botPresets carries the published UA substrings and rDNS domains of
+// botPresets carries the published UA substrings and identity sources of
 // well-known crawlers, so a config entry can be just "name: googlebot".
 //
 // Google splits its traffic into three rDNS categories, and the presets keep
@@ -753,23 +748,24 @@ type BotConfig struct {
 //     deliberately NOT a preset. Third parties can aim those at any site on
 //     demand, so allowlisting them is an operator decision; write a custom
 //     bot entry if you truly want it.
-//
-// (DuckDuckBot is absent on purpose too: DuckDuckGo publishes an IP list,
-// not rDNS domains — use allowlist.ips for it.)
-var botPresets = map[string]struct{ uas, domains []string }{
-	"googlebot":      {[]string{"Googlebot"}, []string{"googlebot.com"}},
-	"google-special": {[]string{"AdsBot-Google", "Mediapartners-Google", "APIs-Google"}, []string{"google.com"}},
-	"bingbot":        {[]string{"bingbot"}, []string{"search.msn.com"}},
-	"applebot":       {[]string{"Applebot"}, []string{"applebot.apple.com"}},
-	"yandexbot":      {[]string{"Yandex"}, []string{"yandex.ru", "yandex.net", "yandex.com"}},
-	"baiduspider":    {[]string{"Baiduspider"}, []string{"baidu.com", "baidu.jp"}},
+var botPresets = map[string]struct {
+	uas, domains []string
+	prefixURL    string
+}{
+	"googlebot":      {uas: []string{"Googlebot"}, domains: []string{"googlebot.com"}},
+	"google-special": {uas: []string{"AdsBot-Google", "Mediapartners-Google", "APIs-Google"}, domains: []string{"google.com"}},
+	"bingbot":        {uas: []string{"bingbot"}, domains: []string{"search.msn.com"}},
+	"applebot":       {uas: []string{"Applebot"}, domains: []string{"applebot.apple.com"}},
+	"yandexbot":      {uas: []string{"Yandex"}, domains: []string{"yandex.ru", "yandex.net", "yandex.com"}},
+	"baiduspider":    {uas: []string{"Baiduspider"}, domains: []string{"baidu.com", "baidu.jp"}},
+	"duckduckbot":    {uas: []string{"DuckDuckBot/"}, prefixURL: "https://duckduckgo.com/duckduckbot.json"},
 }
 
 // compile expands presets, validates and precomputes lowercase needles.
 func (vb *VerifiedBotsConfig) compile() error {
 	switch vb.SpoofAction {
 	case "":
-		vb.SpoofAction = "deny"
+		vb.SpoofAction = "continue"
 	case "deny", "continue":
 	default:
 		return fmt.Errorf("verified_bots.spoof_action must be deny or continue, got %q", vb.SpoofAction)
@@ -785,7 +781,9 @@ func (vb *VerifiedBotsConfig) compile() error {
 		if b.Name == "" {
 			return fmt.Errorf("verified_bots.bots[%d]: name is required", i)
 		}
-		preset, known := botPresets[strings.ToLower(b.Name)]
+		name := strings.ToLower(b.Name)
+		preset, known := botPresets[name]
+		b.crawlerSource = ""
 		if len(b.UAs) == 0 {
 			if !known {
 				return fmt.Errorf("verified_bots bot %q: not a built-in preset, so uas is required", b.Name)
@@ -797,6 +795,9 @@ func (vb *VerifiedBotsConfig) compile() error {
 				return fmt.Errorf("verified_bots bot %q: not a built-in preset, so domains is required", b.Name)
 			}
 			b.Domains = preset.domains
+			if preset.prefixURL != "" {
+				b.crawlerSource = name
+			}
 		}
 		b.uasLower = b.uasLower[:0]
 		for _, ua := range b.UAs {
@@ -2120,8 +2121,8 @@ func validFeedName(name string) bool {
 	return true
 }
 
-// IntelConfig assembles the intel provider's configuration (GeoIP databases
-// plus reputation feeds) from the loaded top-level config.
+// IntelConfig assembles the GeoIP databases, reputation feeds, and published
+// crawler sources enabled by the effective scopes.
 func (c *Config) IntelConfig() intel.Config {
 	ic := intel.Config{
 		LocationDB: c.GeoIP.LocationDB,
@@ -2134,6 +2135,18 @@ func (c *Config) IntelConfig() intel.Config {
 			Refresh: f.Refresh.Std(), Action: f.Action,
 		})
 	}
+	seen := make(map[string]bool)
+	_ = c.eachScope(func(_, _ string, dc *DomainConfig) error {
+		for _, b := range dc.VerifiedBots.Bots {
+			if b.crawlerSource != "" && !seen[b.crawlerSource] {
+				seen[b.crawlerSource] = true
+				ic.Crawlers = append(ic.Crawlers, intel.CrawlerSource{
+					Name: b.crawlerSource, URL: botPresets[b.crawlerSource].prefixURL,
+				})
+			}
+		}
+		return nil
+	})
 	return ic
 }
 

@@ -426,81 +426,44 @@ challenge redirect is **not** PoW's problem: see
 [front-door admission and application rate limits](#front-door-admission-and-application-rate-limits)
 below.
 
-### Search crawlers: verified_bots, not allowlist.uas
+### Search crawlers
 
-Search crawlers won't solve a PoW puzzle, so they need an allowlist entry or
-your site drops out of the index. **Do not** allowlist them by User-Agent
-(`allowlist.uas: [ Googlebot ]`): the UA string is freely forgeable, and such
-an entry lets any scraper skip PoW by claiming to be
-Googlebot. Guardian refuses to load a config where an `allowlist.uas` entry
-overlaps a configured bot for exactly this reason.
-
-Instead, `verified_bots` admits a crawler only after proving its identity the
-way the search engines themselves document:
-
-1. reverse-DNS (PTR) lookup on the client IP,
-2. the returned hostname must be under one of the bot's published domains
-   (e.g. `crawl-66-249-66-1.googlebot.com`),
-3. forward-confirm: that hostname must resolve back to the same IP, so an
-   attacker who controls the PTR of their own IP space can't fake step 2.
+Search crawlers cannot solve browser challenges. Enable the presets you want
+on each public site:
 
 ```yaml
 domains:
-  example.com:                     # scope to the domains you want crawled: a
-    verified_bots:                 # confirmed identity grants a PoW exemption,
-      bots:                        # not authorization for every vhost
-        - name: googlebot          # presets: googlebot, google-special,
-        - name: bingbot            #   bingbot, applebot, yandexbot, baiduspider
-        - name: mybot              # custom bots: spell out both fields
-          uas: [ "MyBot/1.0" ]
-          domains: [ "crawler.example.net" ]
-      spoof_action: deny           # or: continue
+  example.com:
+    verified_bots:
+      bots:
+        - name: googlebot
+        - name: bingbot
+        - name: duckduckbot
 ```
 
-Google splits its traffic into three rDNS categories, and the presets keep
-them apart deliberately. The `googlebot` preset verifies under
-`googlebot.com` only, Google's published domain for its **common crawlers**
-(everything presenting a Googlebot UA). Google's **special-case crawlers**
-(AdsBot, Mediapartners-Google, APIs-Google) verify under `google.com` via
-the separate `google-special` preset; enable it if you run Google Ads, since
-AdsBot can't solve PoW and blocking it hurts ad quality. Google's
-**user-triggered fetchers** (Feedfetcher, Read-Aloud, Apps Script fetches)
-are deliberately not a preset: third parties can point them at any site on
-demand, so allowlisting them is an explicit operator decision (write a
-custom bot entry if you need it).
+Guardian checks the User-Agent and source address together. Googlebot and
+Bingbot use forward-confirmed reverse DNS. DuckDuckBot uses
+[DuckDuckGo's published IP list](https://duckduckgo.com/duckduckbot.json).
+Verified identity grants a PoW exemption. Denylists, active bans, honeypots,
+WAF denies, and GeoIP and reputation denies still apply.
 
-A verified crawler receives `pow_exemption: verified_bot:<name>` and skips
-PoW and challenge-only outcomes. Denylists, existing bans, honeypots, WAF
-deny/block rules and other security denies remain enforceable. The final
-action/reason describe the actual outcome. Identity does not authorize
-application operations.
+By default, `spoof_action: continue` sends an unverified request through
+normal policy without a crawler exemption. To reject definitive mismatches,
+set `spoof_action: deny` under `verified_bots`. This records a `bot_spoof` event
+on the normal request path. An unavailable verification source leaves the
+request unverified under either setting. Configure crawlers under
+`verified_bots`; User-Agent strings in `allowlist.uas` are forgeable.
 
-A definitive verification failure follows `spoof_action`: `deny` rejects with
-`bot_spoof:<name>` and scores a bot-spoof event, while `continue` withholds the
-crawler exemption and lets security checks proceed. Transient DNS errors prove
-nothing and fall through unverified. Independent IP/path exemptions still
-apply; none can override a spoof denial.
+See the [crawler guide](https://angieguardian.org/guide/bots-ip-intel) for
+DNS settings, published-list refresh and diagnostics.
 
-Verification costs two DNS lookups (budget: `dns_timeout`, default 1s) the
-first time an IP claims a bot UA. The result is cached in the shared store
-(`cache_ttl` 12h for confirmed crawlers, `negative_ttl` 1h for impostors; both
-accept at most one year / `8760h`), so
-the hot path stays DNS-free; in-flight lookups are deduplicated per IP and
-capped process-wide, degrading to "unverified" under a spoof flood rather
-than amplifying it into a DNS storm. Watch it via the
-`guardian_bot_verifications_total{bot,result}` metric.
-
-DuckDuckBot publishes a static IP list instead of rDNS domains; allowlist it
-with `allowlist.ips`.
 ### GeoIP scoping and IP reputation feeds
 
 Guardian can scope traffic by origin (country and ASN) and consume external
 IP reputation feeds. Both are optional and slot into the pipeline in two
-places: **deny** verdicts fire right after the static denylist (a PoW token
-never rides past them; only an rDNS-verified crawler does, so a feed false
-positive can't deindex you), while **challenge** verdicts fire after the PoW token
-check, so a listed client solves once and then browses normally until its
-token expires.
+places. **Deny** verdicts apply to every request, including verified crawlers
+and clients with a PoW pass. **Challenge** verdicts respect a valid PoW pass
+or exemption.
 
 **GeoIP databases.** Point `geoip:` at MaxMind-format `.mmdb` files. Guardian
 hot-reloads them when they are replaced on disk, so a scheduled update cron
@@ -875,10 +838,7 @@ curl -s -H "Authorization: Bearer $TOKEN" $A/admin/stats
 # Block an IP for two hours (reason + ttl optional; default 24h, max 8760h).
 # All block member routes validate the IP and canonicalize equivalent IPv6
 # spellings to one key.
-# NOTE: a crawler that passes verified_bots outranks these blocks (so a
-# behavioural mishap can never knock Googlebot offline). To hard-block an
-# IP even against a verified crawler, use the static denylist, which runs
-# before everything.
+# An active IP block also applies to verified crawlers.
 curl -s -H "Authorization: Bearer $TOKEN" -X PUT \
      -d '{"reason":"manual abuse report","ttl":"2h"}' \
      $A/admin/blocks/203.0.113.9
@@ -919,8 +879,8 @@ curl -s -H "Authorization: Bearer $TOKEN" -X POST $A/admin/reload
 # See which features are active per domain.
 curl -s -H "Authorization: Bearer $TOKEN" $A/admin/config
 
-# IP intelligence status: GeoIP database types and build dates, plus every
-# reputation feed's entry count, last refresh and last error.
+# IP intelligence status: GeoIP databases, reputation feeds and published
+# crawler sources.
 curl -s -H "Authorization: Bearer $TOKEN" $A/admin/intel
 
 # What do we know about an IP? Country, ASN and feed membership, for testing

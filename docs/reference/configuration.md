@@ -169,7 +169,7 @@ file. Feeds are defined once here; each domain opts in via
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `reputation.cache_dir` | string | | Persists the last good copy of every URL feed, so a restart enforces yesterday's list immediately instead of nothing until the first fetch completes. Strongly recommended with URL feeds. |
+| `reputation.cache_dir` | string | unset | Persists the last good lists from URL reputation feeds and enabled published-IP crawler presets across restarts. You can omit `reputation.feeds` when caching only crawler lists. |
 | `reputation.feeds` | list | `[]` | The feed definitions, see below. |
 
 Each feed entry:
@@ -408,10 +408,9 @@ normal policy without the exemption.
 GeoIP scoping by origin country and ASN. Needs the [top-level `geoip`
 databases](#geoip); a selector that references a database you did not
 configure is refused at load, so a country block can never be silently
-inert. Deny verdicts fire right after the static denylist (a PoW token never
-rides past them; an rDNS-verified crawler does); challenge verdicts fire
-after the token check, so a listed client solves once and then browses on
-its token. See [the guide](/guide/bots-ip-intel#geoip-scoping).
+inert. Deny verdicts apply to every request, including verified crawlers
+and clients with a PoW pass. Challenge verdicts respect an existing PoW
+pass or exemption. See [the guide](/guide/bots-ip-intel#geoip-scoping).
 
 | Option | Type | Default | Description |
 |---|---|---|---|
@@ -447,7 +446,7 @@ Behavioural IP blocking with exponential backoff.
 | `enabled` | bool | `false` | Enable event counting and automatic/persistent blocks from WAF rules, honeypots, failed PoW, tamper, and bot spoofing. Existing and manually placed blocks are still enforced when disabled. |
 | `block_ttl` | Duration | `30m` | First-offense block duration; doubles per repeat offense, so the default pair walks `30m` -> `1h` -> `2h` -> `4h` -> `8h` -> `12h`. The repeat counter behind the doubling ([`blkct:`](/reference/store-keys)) is kept for 24h, so an IP that stays quiet for a day starts again at `30m` rather than where it left off. Maximum one year (`8760h`). |
 | `max_block_ttl` | Duration | `12h` | Backoff cap, reached on the sixth block within 24h under the default `block_ttl`. Raise both together: lifting this alone only adds rungs high on the ladder, which an IP can only reach by being blocked six or seven times inside the 24h counter window. Must be >= `block_ttl`; maximum one year (`8760h`). |
-| `thresholds` | map of Rate | `rule_match: 10/min`, `pow_fail: 10/min`, `tamper: 10/min`, `bot_spoof: 5/min`, `challenge_farm: 80/h` | Bad events per window before the IP is blocked, keyed by event type: `rule_match` counts WAF rule hits, `pow_fail` wrong submitted PoW solutions, `tamper` forged or replayed challenge/signed IDs, `bot_spoof` clients claiming a verified-bot User-Agent whose rDNS identity failed verification, and `challenge_farm` challenges fetched but never solved, counted only once the client's [unsolved-challenge escalation](/guide/configuration#base-difficulty-and-max-difficulty) is pinned at `max_difficulty` (any successful solve resets the counter, so real visitors never accumulate events; tighten to e.g. `30/h` when farmers are a problem). Built-in defaults merge per key (your value wins); the literal `off` disables one event type individually. Configurable in `defaults` and per domain; events are host-scoped, so a `paths:` overlay cannot change them. |
+| `thresholds` | map of Rate | `rule_match: 10/min`, `pow_fail: 10/min`, `tamper: 10/min`, `bot_spoof: 5/min`, `challenge_farm: 80/h` | Bad events per window before the IP is blocked, keyed by event type: `rule_match` counts WAF rule hits, `pow_fail` wrong submitted PoW solutions, `tamper` forged or replayed challenge/signed IDs, `bot_spoof` definitive crawler identity mismatches rejected by `spoof_action: deny`, and `challenge_farm` challenges fetched but never solved, counted only once the client's [unsolved-challenge escalation](/guide/configuration#base-difficulty-and-max-difficulty) is pinned at `max_difficulty` (any successful solve resets the counter, so real visitors never accumulate events; tighten to e.g. `30/h` when farmers are a problem). Built-in defaults merge per key (your value wins); the literal `off` disables one event type individually. Configurable in `defaults` and per domain; events are host-scoped, so a `paths:` overlay cannot change them. |
 
 Failed no-JS GET redemptions are rejected and recorded, but do not add
 `pow_fail` or `tamper` events because a third-party site can induce those
@@ -571,12 +570,9 @@ security reason. Routine allows remain outside the recent-decision ring.
 
 ### verified_bots
 
-Allowlists well-known crawlers by **verified identity** instead of by their
-forgeable User-Agent string. A client claiming a listed bot's UA is admitted
-only after its IP reverse-DNS (PTR) resolves under the bot's published
-domains **and** that hostname forward-resolves back to the same IP, the
-verification Google/Bing/Apple themselves document. Results are cached in
-the shared store, so DNS runs once per crawler IP, not per request.
+Verifies the source address as well as the User-Agent. DNS-based presets
+check the PTR hostname against the crawler’s published domains and resolve
+it back to the original IP. DuckDuckBot checks its published IP list.
 
 A confirmed identity grants a **PoW exemption**. Existing bans, honeypots,
 WAF deny/block rules, GeoIP/reputation denies and anomaly denies still apply. Verified identity is
@@ -590,11 +586,12 @@ API host, a static-assets host and every unknown host would inherit it.
 | `dns_timeout` | duration | `1s` | DNS budget for one first-sight verification. |
 | `cache_ttl` | duration | `12h` | How long a confirmed identity is cached; maximum one year (`8760h`). |
 | `negative_ttl` | duration | `1h` | How long a proven impostor is cached; maximum one year (`8760h`). |
-| `spoof_action` | `deny` \| `continue` | `deny` | What happens to a client that claims a listed UA but definitively fails verification (no PTR, or rDNS owned by someone else). `deny` rejects and scores a `bot_spoof` behaviour event (see `waf.ip_behaviour.thresholds`); `continue` just withholds the crawler PoW exemption and lets the rest of the pipeline handle the request. |
+| `spoof_action` | `deny` \| `continue` | `continue` | On a definitive mismatch, `continue` follows ordinary site policy without a crawler exemption. `deny` rejects and scores a `bot_spoof` event on the normal request path. |
 
 Built-in presets (need only `name`): `googlebot`, `google-special`,
-`bingbot`, `applebot`, `yandexbot`, `baiduspider`. DuckDuckBot publishes a
-static IP list instead of rDNS domains; allowlist it with `allowlist.ips`.
+`bingbot`, `applebot`, `yandexbot`, `baiduspider`, and `duckduckbot`. The
+three DNS timing settings apply to DNS verification. For published-list
+refresh and caching, see the [crawler guide](/guide/bots-ip-intel#published-ip-lists).
 
 Google's crawler categories are kept apart on purpose. `googlebot` verifies
 under `googlebot.com` only (the published domain for common crawlers, i.e.
@@ -612,11 +609,9 @@ domains:
       bots:
         - name: googlebot
         - name: bingbot
-        - name: mybot             # custom bots: spell out both fields
-          uas: [ "MyBot/1.0" ]
-          domains: [ "crawler.example.net" ]
-      spoof_action: deny
+        - name: duckduckbot
 ```
 
-A transient DNS failure proves nothing and falls through unverified: it
-never blocks a real crawler or admits a scraper.
+For strict rejection, set `spoof_action: deny` alongside `bots`. An
+unavailable verification source leaves the request unverified under either
+setting.

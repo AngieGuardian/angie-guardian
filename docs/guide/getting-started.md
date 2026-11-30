@@ -105,6 +105,9 @@ If Angie is behind a proxy or CDN, configure
 before enabling protection. For PHP front controllers, custom error pages,
 or Unix sockets, see [Wire it into Angie](/guide/angie).
 
+For a public site, [enable the verified search crawlers](/guide/bots-ip-intel#search-crawlers-verified-bots-not-allowlist-uas)
+you want to exempt from proof of work.
+
 ### Optional hardening and logging
 
 The installer also provides `angie-hardening-http.conf` and

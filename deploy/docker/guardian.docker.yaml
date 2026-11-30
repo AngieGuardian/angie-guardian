@@ -3,9 +3,8 @@
 # to 0.0.0.0 so Angie (a different container) can reach the sidecar over the
 # compose network.
 #
-# The automated e2e suite uses guardian.e2e.yaml instead (selected via the
-# GUARDIAN_CONFIG env var, see compose.yaml): same file except for a lower PoW
-# difficulty so the suite stays fast. Keep the two structurally in sync.
+# The automated suite uses guardian.e2e.yaml through compose.e2e.yaml.
+# It uses lower PoW difficulty and local crawler fixtures.
 #
 # NOTE: binding the hot path to 0.0.0.0 is exactly the "direct-reach" exposure
 # the security review flagged; safe here only because the port is NOT
@@ -85,6 +84,8 @@ argon2_verifier:
 #   asn_db: /var/lib/GeoIP/GeoLite2-ASN.mmdb
 
 # Global IP/CIDR reputation feeds; domains opt in with `reputation.enabled`.
+# To cache published crawler lists across restarts, uncomment only
+# `reputation:` and `cache_dir:`. A `feeds:` list is optional.
 # reputation:
 #   cache_dir: /var/lib/guardian/feeds
 #   feeds:
@@ -110,8 +111,7 @@ defaults:
                               # client fails at most once or twice
         tamper: 10/min        # forged or replayed challenge/signed IDs;
                               # never produced by a real browser
-        bot_spoof: 5/min      # clients claiming a verified-bot UA whose
-                              # rDNS identity failed verification
+        bot_spoof: 5/min      # definitive mismatches with spoof_action: deny
         challenge_farm: 80/h  # challenges fetched but never solved, counted
                               # only once escalation is pinned at
                               # max_difficulty; any solve resets, so real
@@ -273,12 +273,14 @@ domains:
   # challenge-action rules degrade to deny where PoW is off).
   localhost:
     pow: { enabled: true }
-    # Crawlers allowlisted by reverse-DNS + forward-confirmed identity, never
-    # by their forgeable User-Agent string.
+    # Verified crawlers receive a PoW exemption. A mismatch follows normal
+    # policy unless spoof_action is explicitly set to deny.
+    # Set reputation.cache_dir to keep published crawler lists across restarts.
     verified_bots:
       bots:
         - name: googlebot
         - name: bingbot
+        - name: duckduckbot   # uses DuckDuckGo's published IP list
     paths:
       "/api/":
         pow: { enabled: false }
