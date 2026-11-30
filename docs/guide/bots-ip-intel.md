@@ -21,8 +21,12 @@ domains:
         - name: ahrefsbot
 ```
 
+To share these presets across hosts, move the `verified_bots` block under
+`defaults`.
+
 Guardian verifies a crawler using its User-Agent and source IP. Verified
-crawlers skip proof of work. WAF rules, bans, and other deny rules still apply.
+crawlers skip proof of work. WAF deny and block rules, bans, and other deny
+rules still apply.
 The table below lists every built-in preset:
 
 | Preset | Purpose | Source verification |
@@ -63,10 +67,8 @@ in `bots` when enabling both so Guardian uses the Lumar address list for it.
 
 ### Reverse-DNS presets {#dns-based-presets}
 
-`googlebot` verifies Google's common crawlers under `googlebot.com`.
-`google-special` covers AdsBot, Mediapartners-Google, and APIs-Google under
-`google.com`. User-triggered fetchers require their own explicit policy.
-For a custom DNS crawler, set both `uas` and `domains`.
+To verify a crawler without a preset, such as a user-triggered Google fetcher,
+add a custom entry with `name`, `uas`, and `domains`.
 
 On a cache miss, Guardian checks the PTR hostname and resolves it forward to
 the original IP. It caches the result locally and in the shared store.

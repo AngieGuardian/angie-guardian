@@ -571,9 +571,11 @@ security reason. Routine allows remain outside the recent-decision ring.
 ### verified_bots
 
 `verified_bots` lets selected crawlers skip proof of work once Guardian
-verifies their identity. WAF rules, bans, and other deny rules still apply.
-Set it on each public site you want crawled. Settings under `defaults` apply
-across hosts unless overridden.
+verifies their identity. WAF deny and block rules, bans, and other deny rules
+still apply.
+Set `verified_bots` per domain to choose which sites get crawler exemptions.
+Set `defaults.verified_bots` to share settings across hosts. Hosts without a
+`domains` entry use those defaults too.
 
 Guardian checks both the User-Agent and source IP. Reverse-DNS presets check
 the PTR hostname against the crawler’s published domains and confirm that it
