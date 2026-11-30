@@ -614,6 +614,12 @@ domains:
         - name: googlebot
         - name: bingbot
         - name: duckduckbot
+        # Uncomment other search engines for your audience.
+        # - name: yahoo-slurp  # Yahoo Search
+        # - name: qwantbot     # Qwant
+        # - name: baiduspider  # Baidu, China
+        # - name: yeti         # Naver, South Korea
+        # - name: seznambot    # Seznam, Czechia
 ```
 
 For strict rejection, set `spoof_action: deny` alongside `bots`. An
