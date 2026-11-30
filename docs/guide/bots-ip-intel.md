@@ -5,8 +5,8 @@ ASN, or IP reputation.
 
 ## Search crawlers {#search-crawlers-verified-bots-not-allowlist-uas}
 
-Search crawlers cannot solve browser challenges. Enable the presets you want
-on each public site:
+Search and SEO crawlers cannot solve browser challenges. Enable the presets
+you want on each public site:
 
 ```yaml
 domains:
@@ -18,6 +18,7 @@ domains:
         - name: duckduckbot
         - name: kagibot
         - name: yahoo-slurp
+        - name: ahrefsbot
         # Uncomment other search engines for your audience.
         # - name: qwantbot     # Qwant
         # - name: baiduspider  # Baidu, China

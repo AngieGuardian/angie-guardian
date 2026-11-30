@@ -616,6 +616,7 @@ domains:
         - name: duckduckbot
         - name: kagibot
         - name: yahoo-slurp
+        - name: ahrefsbot
         # Uncomment other search engines for your audience.
         # - name: qwantbot     # Qwant
         # - name: baiduspider  # Baidu, China
