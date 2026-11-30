@@ -5,11 +5,28 @@
 package intel
 
 import (
+	"bytes"
 	"encoding/json/v2"
 	"fmt"
+	"html"
 	"net/netip"
+	"regexp"
 	"time"
 )
+
+// CrawlerFormat describes the publisher's address list format. The zero
+// value uses JSON with ipv4Prefix and ipv6Prefix fields.
+type CrawlerFormat uint8
+
+const (
+	CrawlerPlainText CrawlerFormat = iota + 1
+	CrawlerAmazonHTML
+	CrawlerLumarJSON
+)
+
+// Lumar links a release-dated file from its crawler page. Resolve the current
+// link on refresh and restrict it to Lumar's own IP-list publication path.
+var lumarListLink = regexp.MustCompile(`href="(https://www\.lumar\.io/wp-content/uploads/[0-9]{4}/[0-9]{2}/lumar_ip_list_[a-z0-9_]+\.json)"`)
 
 const (
 	maxCrawlerBody     = 1 << 20
@@ -19,10 +36,14 @@ const (
 	crawlerUsableFor   = 48 * time.Hour
 )
 
-// CrawlerSource describes a built-in published prefix list.
+// CrawlerSource describes addresses published by a built-in crawler operator.
+// DNSNames, when set, supplies the exact names to resolve and URL identifies
+// the publisher's documentation. Other sources are fetched over HTTPS.
 type CrawlerSource struct {
-	Name string
-	URL  string
+	Name     string
+	URL      string
+	DNSNames []string
+	Format   CrawlerFormat
 }
 
 // CrawlerStatus reports whether an IP list is available for verification.
@@ -73,14 +94,35 @@ func (f *feed) crawlerMatch(addr netip.Addr, now time.Time) (matches, definitive
 	if st.set.Contains(addr.Unmap()) {
 		return true, true
 	}
-	return false, st.source == "url" && st.lastError == "" && now.Sub(st.refreshed) <= crawlerFreshFor
+	return false, st.liveCrawlerSnapshot() && (!st.dnsExpiresAt.IsZero() || now.Sub(st.refreshed) <= crawlerFreshFor)
+}
+
+func (st *feedState) liveCrawlerSnapshot() bool {
+	return st != nil && (st.source == "url" || st.source == "dns") && st.lastError == ""
 }
 
 func (st *feedState) crawlerUsable(now time.Time) bool {
-	return st != nil && st.set != nil && !st.refreshed.After(now) && now.Sub(st.refreshed) <= crawlerUsableFor
+	if st == nil || st.set == nil || st.refreshed.After(now) {
+		return false
+	}
+	if !st.dnsExpiresAt.IsZero() {
+		return now.Before(st.dnsExpiresAt)
+	}
+	return now.Sub(st.refreshed) <= crawlerUsableFor
 }
 
-func parseCrawlerPrefixes(raw []byte) ([]netip.Prefix, error) {
+func parseCrawlerPrefixes(raw []byte, format CrawlerFormat) ([]netip.Prefix, error) {
+	if format == CrawlerAmazonHTML {
+		// Amazon publishes one JSON listing in a code block on each bot's
+		// official address page. Reject a changed or ambiguous document.
+		opening := []byte(`<pre><code class="container">`)
+		_, block, found := bytes.Cut(raw, opening)
+		listing, rest, closed := bytes.Cut(block, []byte(`</code></pre>`))
+		if !found || !closed || bytes.Contains(rest, opening) || bytes.Contains(listing, opening) {
+			return nil, fmt.Errorf("expected one crawler address code block")
+		}
+		raw = []byte(html.UnescapeString(string(listing)))
+	}
 	var document struct {
 		Prefixes []map[string]string `json:"prefixes"`
 	}
@@ -91,24 +133,74 @@ func parseCrawlerPrefixes(raw []byte) ([]netip.Prefix, error) {
 		return nil, fmt.Errorf("crawler list must contain 1 to %d prefixes, got %d", maxCrawlerPrefixes, n)
 	}
 	prefixes := make([]netip.Prefix, 0, len(document.Prefixes))
-	mappedBase := netip.AddrFrom16([16]byte{10: 0xff, 11: 0xff})
 	for i, entry := range document.Prefixes {
+		if format == CrawlerLumarJSON {
+			if kind := entry["type"]; kind != "static" && kind != "regional" {
+				return nil, fmt.Errorf("unsupported Lumar address type at index %d", i)
+			}
+			delete(entry, "type")
+			delete(entry, "region")
+		}
 		v4, isV4 := entry["ipv4Prefix"]
 		rawPrefix := entry["ipv6Prefix"]
 		if isV4 {
 			rawPrefix = v4
 		}
-		prefix, err := netip.ParsePrefix(rawPrefix)
-		if len(entry) != 1 || err != nil || prefix.Bits() == 0 || prefix.Addr().Is4() != isV4 {
-			return nil, fmt.Errorf("invalid crawler prefix at index %d", i)
+		if format == CrawlerAmazonHTML {
+			if value, ok := entry["ip_prefix"]; ok {
+				rawPrefix, isV4 = value, true
+			}
+			if addr, err := netip.ParseAddr(rawPrefix); err == nil && addr.Zone() == "" {
+				rawPrefix = netip.PrefixFrom(addr, addr.BitLen()).String()
+			}
 		}
-		switch {
-		case prefix.Addr().Is4In6() && prefix.Bits() > 96:
-			prefix = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96)
-		case !isV4 && prefix.Contains(mappedBase):
-			return nil, fmt.Errorf("crawler prefix at index %d covers all mapped IPv4 addresses", i)
+		prefix, err := netip.ParsePrefix(rawPrefix)
+		if len(entry) != 1 || err != nil || prefix.Addr().Is4() != isV4 {
+			return nil, fmt.Errorf("invalid crawler prefix at index %d", i)
 		}
 		prefixes = append(prefixes, prefix.Masked())
 	}
+	return validateCrawlerPrefixes(prefixes)
+}
+
+func validateCrawlerPrefixes(prefixes []netip.Prefix) ([]netip.Prefix, error) {
+	if n := len(prefixes); n == 0 || n > maxCrawlerPrefixes {
+		return nil, fmt.Errorf("crawler list must contain 1 to %d prefixes, got %d", maxCrawlerPrefixes, n)
+	}
+	mappedBase := netip.AddrFrom16([16]byte{10: 0xff, 11: 0xff})
+	for i, prefix := range prefixes {
+		switch {
+		case !prefix.IsValid() || prefix.Bits() == 0:
+			return nil, fmt.Errorf("invalid or default crawler prefix at index %d", i)
+		case prefix.Addr().Is4In6() && prefix.Bits() > 96:
+			prefixes[i] = netip.PrefixFrom(prefix.Addr().Unmap(), prefix.Bits()-96).Masked()
+		case prefix.Contains(mappedBase):
+			return nil, fmt.Errorf("crawler prefix at index %d covers all mapped IPv4 addresses", i)
+		}
+	}
 	return prefixes, nil
+}
+
+var nonPublicCrawlerRanges = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("100.64.0.0/10"),
+	netip.MustParsePrefix("192.0.0.0/24"),
+	netip.MustParsePrefix("192.0.2.0/24"),
+	netip.MustParsePrefix("198.18.0.0/15"),
+	netip.MustParsePrefix("198.51.100.0/24"),
+	netip.MustParsePrefix("203.0.113.0/24"),
+	netip.MustParsePrefix("240.0.0.0/4"),
+	netip.MustParsePrefix("2001:db8::/32"),
+}
+
+func publicCrawlerAddr(addr netip.Addr) bool {
+	if !addr.IsGlobalUnicast() || addr.IsPrivate() || addr.Zone() != "" {
+		return false
+	}
+	for _, prefix := range nonPublicCrawlerRanges {
+		if prefix.Contains(addr) {
+			return false
+		}
+	}
+	return true
 }

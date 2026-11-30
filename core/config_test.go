@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/melroy89/angie-guardian/core/intel"
 )
 
 const testYAML = `
@@ -392,6 +394,70 @@ domains:
 	}
 	if sources := loadTestConfig(t, `defaults: {verified_bots: {bots: [{name: googlebot}]}}`).IntelConfig().Crawlers; len(sources) != 0 {
 		t.Fatalf("DNS preset enabled a published source: %+v", sources)
+	}
+}
+
+func TestSearchCrawlerPresetIdentities(t *testing.T) {
+	cfg := loadTestConfig(t, `
+defaults:
+  verified_bots:
+    bots:
+      - {name: qwantbot}
+      - {name: mojeekbot}
+      - {name: kagibot}
+      - {name: marginalia}
+      - {name: yahoo-slurp}
+      - {name: sogou}
+      - {name: yeti}
+      - {name: seznambot}
+      - {name: googleother}
+      - {name: amazonbot}
+      - {name: amzn-searchbot}
+      - {name: arquivo-pt}
+      - {name: ccbot}
+      - {name: wikimedia-citoid}
+      - {name: barkrowler}
+      - {name: ahrefsbot}
+      - {name: lumar}
+`)
+	for _, tc := range []struct{ ua, name, domains, source string }{
+		{"mozilla/5.0 qwantbot/1.0", "qwantbot", "qwant.com", ""},
+		{"mozilla/5.0 qwantbot-news/2.0", "qwantbot", "qwant.com", ""},
+		{"mojeekbot/0.11", "mojeekbot", "mojeek.com", ""},
+		{"mozilla/5.0 kagibot/1.0", "kagibot", "", "kagibot"},
+		{"search.marginalia.nu", "marginalia", "", "marginalia"},
+		{"mozilla/5.0 (compatible; yahoo! slurp; ...)", "yahoo-slurp", "crawl.yahoo.net", ""},
+		{"sogou web spider/4.0", "sogou", "sogou.com", ""},
+		{"mozilla/5.0 (compatible; yeti/1.1; ...)", "yeti", "", "yeti"},
+		{"seznambot/4.0", "seznambot", "", "seznambot"},
+		{"mozilla/5.0 (compatible; googleother)", "googleother", "googlebot.com", ""},
+		{"googleother-image/1.0", "googleother", "googlebot.com", ""},
+		{"mozilla/5.0 (compatible; amazonbot/0.1)", "amazonbot", "", "amazonbot"},
+		{"mozilla/5.0 (compatible; amzn-searchbot/0.1)", "amzn-searchbot", "", "amzn-searchbot"},
+		{"arquivo-web-crawler (compatible; browsertrix/0.8)", "arquivo-pt", "", "arquivo-pt"},
+		{"ccbot/2.0", "ccbot", "", "ccbot"},
+		{"citoid/wmf", "wikimedia-citoid", "wikimedia.org", ""},
+		{"zoterotranslationserver/wmf", "wikimedia-citoid", "wikimedia.org", ""},
+		{"barkrowler", "barkrowler", "babbar.eu", ""},
+		{"ahrefsbot/7.0", "ahrefsbot", "ahrefs.com,ahrefs.net", ""},
+		{"mozilla/5.0 (compatible; googlebot/2.1) https://www.lumar.io/spdr/", "lumar", "", "lumar"},
+	} {
+		bot := cfg.Defaults.VerifiedBots.match(tc.ua)
+		if bot == nil || bot.Name != tc.name || bot.crawlerSource != tc.source {
+			t.Errorf("%q matched %+v, want %s", tc.ua, bot, tc.name)
+		} else if strings.Join(bot.domainsLower, ",") != tc.domains {
+			t.Errorf("%s verifier domains = %v, want %s", tc.name, bot.domainsLower, tc.domains)
+		}
+	}
+	sources := make(map[string]intel.CrawlerSource)
+	for _, source := range cfg.IntelConfig().Crawlers {
+		sources[source.Name] = source
+	}
+	if len(sources) != 9 || len(sources["kagibot"].DNSNames) != 4 || sources["lumar"].Format != intel.CrawlerLumarJSON ||
+		sources["marginalia"].Format != intel.CrawlerPlainText ||
+		sources["amazonbot"].Format != intel.CrawlerAmazonHTML || sources["amzn-searchbot"].Format != intel.CrawlerAmazonHTML ||
+		sources["amazonbot"].URL == sources["amzn-searchbot"].URL {
+		t.Fatalf("unexpected crawler sources: %+v", sources)
 	}
 }
 

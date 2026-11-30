@@ -194,9 +194,10 @@ behaviour threshold, or remove an erroneous block through the admin API.
 **A search crawler is challenged or denied.** Check whether the effective
 domain and path enable its preset, then inspect the decision reason and
 `pow_exemption`. A `verified_bot:<name>` exemption confirms identity. An
-active ban or deny rule can still reject the request. For DuckDuckBot, check
-the source status in `GET /admin/intel`. For a DNS preset, check the source
-IP's PTR and forward lookup against the configured domains. See
+active ban or deny rule can still reject the request. For crawlers with
+refreshed address lists, check **Crawler feeds** under **IP intelligence** or
+`GET /admin/intel`. For reverse-DNS presets, check the source IP's PTR and
+forward lookup against the configured domains. See
 [Bots, GeoIP & Reputation](/guide/bots-ip-intel).
 
 **`/robots.txt` serves the interstitial instead of the file.** With

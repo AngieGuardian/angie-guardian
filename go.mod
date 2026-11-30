@@ -3,6 +3,7 @@ module github.com/melroy89/angie-guardian
 go 1.27.4
 
 require (
+	codeberg.org/miekg/dns v0.6.152
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/cockroachdb/pebble/v2 v2.1.7
 	github.com/dop251/goja v0.0.0-20261127213540-516d13cfa287

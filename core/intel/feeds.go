@@ -5,6 +5,7 @@
 package intel
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"fmt"
@@ -15,9 +16,11 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
+	"codeberg.org/miekg/dns/dnsconf"
 	"github.com/melroy89/angie-guardian/internal/safefile"
 )
 
@@ -55,6 +58,10 @@ type feed struct {
 	state   atomic.Pointer[feedState]
 	lastErr atomic.Pointer[string]
 
+	crawlerFormat         CrawlerFormat
+	crawlerDNSNames       []string
+	crawlerResolverConfig *dnsconf.Config // nil uses the system resolver configuration
+
 	// Last attempted file content, cleared on read failure so the file is
 	// revalidated when it becomes readable again. Owned by the file poller.
 	fileHash *uint64
@@ -62,11 +69,12 @@ type feed struct {
 
 // feedState is the immutable result of one successful load.
 type feedState struct {
-	set       *rangeSet
-	entries   int
-	refreshed time.Time
-	source    string // "url", "file" or "cache"
-	lastError string // crawler refresh error, published with the list it affects
+	set          *rangeSet
+	entries      int
+	refreshed    time.Time
+	source       string // "url", "dns", "file" or "cache"
+	lastError    string // crawler refresh error, published with the list it affects
+	dnsExpiresAt time.Time
 }
 
 // FeedStatus is the admin-API view of one feed.
@@ -111,11 +119,36 @@ func (f *feed) status() FeedStatus {
 func (f *feed) install(raw []byte, source string, now time.Time) (int, error) {
 	var prefixes []netip.Prefix
 	var invalid int
+	var dnsExpiresAt time.Time
 	if f.crawler {
 		var err error
-		prefixes, err = parseCrawlerPrefixes(raw)
+		if len(f.crawlerDNSNames) != 0 {
+			var header []byte
+			header, raw, _ = bytes.Cut(raw, []byte{'\n'})
+			dnsExpiresAt, err = time.Parse(time.RFC3339Nano, string(header))
+			if err != nil || dnsExpiresAt.IsZero() {
+				return 0, fmt.Errorf("crawler DNS snapshot has no valid expiry")
+			}
+		}
+		if f.crawlerFormat == CrawlerPlainText || len(f.crawlerDNSNames) != 0 {
+			prefixes, invalid = ParseList(raw)
+			if invalid != 0 {
+				return 0, fmt.Errorf("crawler list has %d invalid lines", invalid)
+			}
+			prefixes, err = validateCrawlerPrefixes(prefixes)
+		} else {
+			prefixes, err = parseCrawlerPrefixes(raw, f.crawlerFormat)
+		}
 		if err != nil {
 			return 0, err
+		}
+		if len(f.crawlerDNSNames) != 0 {
+			for _, prefix := range prefixes {
+				addr := prefix.Addr()
+				if prefix.Bits() != addr.BitLen() || !publicCrawlerAddr(addr) {
+					return 0, fmt.Errorf("crawler DNS snapshot contains a non-public or non-host prefix")
+				}
+			}
 		}
 	} else {
 		prefixes, invalid = ParseList(raw)
@@ -133,10 +166,11 @@ func (f *feed) install(raw []byte, source string, now time.Time) (int, error) {
 		}
 	}
 	f.state.Store(&feedState{
-		set:       newRangeSet(prefixes),
-		entries:   len(prefixes),
-		refreshed: now,
-		source:    source,
+		set:          newRangeSet(prefixes),
+		entries:      len(prefixes),
+		refreshed:    now,
+		source:       source,
+		dnsExpiresAt: dnsExpiresAt,
 	})
 	return invalid, nil
 }
@@ -161,41 +195,49 @@ func (f *feed) cachePath(cacheDir string) string {
 		return ""
 	}
 	if f.crawler {
-		origin := sha256.Sum256([]byte(f.cfg.URL))
-		return filepath.Join(cacheDir, fmt.Sprintf("%s-crawler-%x.json", f.cfg.Name, origin[:8]))
+		return filepath.Join(cacheDir, f.crawlerCacheName())
 	}
 	return filepath.Join(cacheDir, f.cfg.Name+".list")
 }
 
-// fetch pulls the feed URL, installs the body and persists it to the cache.
-// ctx aborts the request mid-flight, so a stalled remote cannot hold up
-// provider shutdown.
+func (f *feed) crawlerCacheName() string {
+	source, extension := f.cfg.URL, "json"
+	if f.crawlerFormat == CrawlerPlainText || len(f.crawlerDNSNames) != 0 {
+		extension = "txt"
+		source += "\n" + strings.Join(f.crawlerDNSNames, "\n")
+	}
+	if f.crawlerFormat == CrawlerAmazonHTML {
+		extension = "html"
+	}
+	origin := sha256.Sum256([]byte(source))
+	return fmt.Sprintf("%s-crawler-%x.%s", f.cfg.Name, origin[:8], extension)
+}
+
+// fetch refreshes a feed from its source and persists a successful snapshot.
 func (f *feed) fetch(ctx context.Context, client *http.Client, cacheDir string, log *slog.Logger) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.cfg.URL, nil)
+	var raw []byte
+	var err error
+	source := "url"
+	if len(f.crawlerDNSNames) != 0 {
+		source = "dns"
+		raw, err = f.resolveCrawler(ctx)
+	} else {
+		raw, err = f.fetchHTTP(ctx, client, f.cfg.URL)
+		if err == nil && f.crawlerFormat == CrawlerLumarJSON {
+			links := lumarListLink.FindAllSubmatch(raw, 2)
+			if len(links) != 1 {
+				return fmt.Errorf("expected one Lumar crawler IP list link")
+			}
+			raw, err = f.fetchHTTP(ctx, client, string(links[0][1]))
+		}
+	}
 	if err != nil {
 		return err
-	}
-	req.Header.Set("User-Agent", "angie-guardian feed fetcher (+https://angieguardian.org/)")
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("unexpected status %s", resp.Status)
-	}
-	limit := f.bodyLimit()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
-	if err != nil {
-		return err
-	}
-	if int64(len(raw)) > limit {
-		return fmt.Errorf("body exceeds %d bytes", limit)
 	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	invalid, err := f.install(raw, "url", time.Now())
+	invalid, err := f.install(raw, source, time.Now())
 	if err != nil {
 		return err
 	}
@@ -208,6 +250,31 @@ func (f *feed) fetch(ctx context.Context, client *http.Client, cacheDir string, 
 		}
 	}
 	return nil
+}
+
+func (f *feed) fetchHTTP(ctx context.Context, client *http.Client, url string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "angie-guardian feed fetcher (+https://angieguardian.org/)")
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status %s", resp.Status)
+	}
+	limit := f.bodyLimit()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(raw)) > limit {
+		return nil, fmt.Errorf("body exceeds %d bytes", limit)
+	}
+	return raw, nil
 }
 
 // loadCache seeds a URL feed from its persisted copy at startup. Returns the
