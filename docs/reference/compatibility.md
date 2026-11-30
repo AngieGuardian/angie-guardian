@@ -18,10 +18,6 @@ change in any release. Set values explicitly when you need them to stay fixed.
 For a minor or patch upgrade, keep the signing keys and persistent store so
 unexpired PoW tokens and stored state carry over.
 
-If you rely on immediate rejection of definitive crawler identity mismatches,
-set `verified_bots.spoof_action: deny` before upgrading. As of 1.8.0, an
-omitted value defaults to `continue`.
-
 Upgrade replicas one at a time. Wait until all replicas support a new setting
 or challenge format before enabling it. For major upgrades, read the
 migration notes in the release before deploying.
