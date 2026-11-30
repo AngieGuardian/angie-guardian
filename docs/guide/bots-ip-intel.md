@@ -19,11 +19,6 @@ domains:
         - name: kagibot
         - name: yahoo-slurp
         - name: ahrefsbot
-        # Uncomment other search engines for your audience.
-        # - name: qwantbot     # Qwant
-        # - name: baiduspider  # Baidu, China
-        # - name: yeti         # Naver, South Korea
-        # - name: seznambot    # Seznam, Czechia
 ```
 
 Guardian checks the User-Agent and source address together. Googlebot and

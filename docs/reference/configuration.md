@@ -608,7 +608,7 @@ really want them allowlisted.
 
 ```yaml
 domains:
-  example.com:                    # the public HTML site you want crawled
+  example.com:
     verified_bots:
       bots:
         - name: googlebot
@@ -617,11 +617,6 @@ domains:
         - name: kagibot
         - name: yahoo-slurp
         - name: ahrefsbot
-        # Uncomment other search engines for your audience.
-        # - name: qwantbot     # Qwant
-        # - name: baiduspider  # Baidu, China
-        # - name: yeti         # Naver, South Korea
-        # - name: seznambot    # Seznam, Czechia
 ```
 
 For strict rejection, set `spoof_action: deny` alongside `bots`. An
