@@ -71,9 +71,10 @@ Use [guardian-loadtest](/guide/load-testing) for daemon throughput.
 
 Use the branch pipeline for merge-request checks. It runs formatting, vet,
 race and installer tests, allocation checks, vulnerability scanning, alert
-tests and builds. Docs changes trigger a VitePress build. Routine Docker
-E2E runs in upstream CI on protected refs. Run it locally when changing the
-request path or Admin API.
+tests and builds. The native build job runs the diagnostics smoke test against
+the `guardianctl` and `guardiand` binaries it publishes. Docs changes trigger
+a VitePress build. Routine Docker E2E runs in upstream CI on protected refs.
+Run it locally when changing the request path or Admin API.
 
 Run fuzzing locally for parser changes and keep any crasher as a regression
 seed under `testdata/fuzz/`.

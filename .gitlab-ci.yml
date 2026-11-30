@@ -85,7 +85,8 @@ format:
 test:
   stage: test
   script:
-    - go test -race -count=1 ./...
+    # The build job runs the subprocess smoke test against its own artifacts.
+    - GUARDIANCTL_SKIP_DIAGNOSTICS_SMOKE=1 go test -race -count=1 ./...
     - make install-test
 
 # Rebuild the pinned PHC Argon2 reference source with the pinned Emscripten
@@ -227,6 +228,7 @@ build:
     - go build -ldflags "$LDFLAGS" -o dist/guardiand ./cmd/guardiand
     - go build -ldflags "$LDFLAGS" -o dist/guardian-train ./cmd/guardian-train
     - go build -ldflags "$LDFLAGS" -o dist/guardian-loadtest ./cmd/guardian-loadtest
+    - GUARDIANCTL_TEST_DAEMON="$CI_PROJECT_DIR/dist/guardiand" GUARDIANCTL_TEST_CLI="$CI_PROJECT_DIR/dist/guardianctl" go test -count=1 -run '^TestDiagnosticsDaemon$' ./cmd/guardianctl
   artifacts:
     paths:
       - dist/
