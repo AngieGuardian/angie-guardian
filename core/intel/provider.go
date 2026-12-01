@@ -394,14 +394,20 @@ func (p *Provider) Lookup(addr netip.Addr) Info {
 		info.Country, info.City = g.Country, g.City
 		info.Subdivision, info.AccuracyRadiusKM = g.Subdivision, g.AccuracyRadiusKM
 	}
-	if p.asn != nil {
-		n, org, err := p.asn.asn(addr)
-		if err != nil {
-			p.log.Warn("asn lookup failed", "ip", addr, "err", err)
-		}
-		info.ASN, info.ASOrg = n, org
-	}
+	info.ASN, info.ASOrg = p.LookupASN(addr)
 	return info
+}
+
+// LookupASN reads only the ASN database, including for callers with no geo policy.
+func (p *Provider) LookupASN(addr netip.Addr) (uint32, string) {
+	if !p.HasASN() || !addr.IsValid() {
+		return 0, ""
+	}
+	n, org, err := p.asn.asn(addr.Unmap())
+	if err != nil {
+		p.log.Warn("asn lookup failed", "ip", addr, "err", err)
+	}
+	return n, org
 }
 
 // FeedMatch reports the first configured feed with the given action that

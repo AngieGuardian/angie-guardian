@@ -358,6 +358,15 @@
   <div id="attack-banner" role="status" hidden
        style="margin:1rem 0 0;padding:.6rem .9rem;border-radius:6px;font-weight:600;
               background:#7a2020;color:#fff;"></div>
+  <section id="traffic-observer" hidden>
+    <h2>Traffic observer</h2>
+    <p class="meta" id="observer-replica"></p>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>Scope</th><th>State</th><th>Requests/min</th><th>Expected / threshold</th><th>Allowed</th><th>IPs</th><th>ASNs (coverage)</th><th>History</th><th>Duration / peak</th></tr></thead>
+      <tbody id="observer-scopes"></tbody>
+    </table></div>
+    <details id="observer-recent" hidden><summary>Completed observations</summary><ul id="observer-events"></ul></details>
+  </section>
   <div id="anomaly-banner" role="status" hidden
        style="margin:1rem 0 0;padding:.6rem .9rem;border-radius:6px;font-weight:600;
               background:#7a2020;color:#fff;"></div>
@@ -3732,6 +3741,26 @@
     return cell;
   };
 
+  const renderTrafficObserver = (report) => {
+    $("traffic-observer").hidden = !report?.enabled;
+    if (!report?.enabled) return;
+    $("observer-replica").textContent = "Replica " + report.replica + " · Checkpoint: " + report.checkpoint;
+    const spread = (n) => n >= 256 ? "≥256" : String(n);
+    const pct = (n, total) => total ? Math.round(100 * n / total) + "%" : "—";
+    const scope = (s) => s.host + (s.path || " (all paths)");
+    $("observer-scopes").replaceChildren(...report.scopes.map((s) => row(
+      ...[scope(s), s.state, s.minute ? s.requests : "—",
+        s.state === "learning" ? "—" : s.expected.toFixed(1) + " / " + s.threshold.toFixed(1),
+        pct(s.allows, s.requests), spread(s.ips), spread(s.asns) + " (" + pct(s.known_asn, s.requests) + ")",
+        s.history_days + " days", s.since ? (s.minute - s.since + 1) + " min / " + s.peak : "—"
+      ].map((v) => td("", String(v))))));
+    const recent = report.recent || [];
+    $("observer-recent").hidden = !recent.length;
+    $("observer-events").replaceChildren(...recent.slice().reverse().map((e) =>
+      el("li", "", scope(e) + " · " + new Date(e.start * 60000).toLocaleString() +
+        " · " + (e.end - e.start) + " min · peak " + e.peak + " requests/min")));
+  };
+
   const render = async (refreshBlocks = false) => {
     const blocksRequest = refreshBlocks || Date.now() - lastBlocksAt >= 60000
       ? api("/admin/blocks?limit=1000").then((blocks) => {
@@ -3767,6 +3796,8 @@
     ]);
 
     $("reload").hidden = !stats.reload_available;
+
+    renderTrafficObserver(stats.traffic_observer);
 
     // Attack-mode banner: shown only when the posture is above normal.
     const banner = $("attack-banner");
