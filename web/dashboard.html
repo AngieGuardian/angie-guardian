@@ -345,8 +345,7 @@
       <option value="60000">Refresh: 60s</option>
       <option value="0">Refresh: off</option>
     </select>
-    <!-- Revealed only once the daemon answers the preflight (see probeReload):
-         an embedded build without a config path has no reload to offer. -->
+    <!-- Embedded servers can omit reload support. -->
     <button id="reload" hidden
             title="Re-read guardian.yaml and apply it, after checking what a reload would actually change">Reload config</button>
     <button id="theme">Theme: auto</button>
@@ -3697,6 +3696,8 @@
       api("/admin/anomaly").catch(() => null),
     ]);
 
+    $("reload").hidden = !stats.reload_available;
+
     // Attack-mode banner: shown only when the posture is above normal.
     const banner = $("attack-banner");
     if (stats.attack && stats.attack.level && stats.attack.level !== "normal") {
@@ -3993,7 +3994,6 @@
   const start = () => {
     $("gate").hidden = true; $("app").hidden = false;
     armTimer();
-    probeReload();
     diagnostics.refresh();
     renderFacetChips();
     // Deep link: /admin/dashboard?ip=... opens the lookup on load, so an
@@ -4127,19 +4127,6 @@
     applyReload();
   });
   $("reload-dismiss").addEventListener("click", hideReload);
-
-  // Both reload routes answer 503 when main wired no reload closure, so ask
-  // once at login instead of offering a button that can only fail. A 422 here
-  // is the opposite signal: the file on disk is broken, which is a reason to
-  // keep the control within reach, not to take it away.
-  const probeReload = async () => {
-    try {
-      await api("/admin/reload/preflight");
-    } catch (err) {
-      if (err.status === 503 || err.message === "unauthorized") return;
-    }
-    $("reload").hidden = false;
-  };
 
   // Block-an-IP form.
   $("block-form").addEventListener("submit", async (e) => {

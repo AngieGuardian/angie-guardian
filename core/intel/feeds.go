@@ -197,7 +197,9 @@ func (f *feed) cachePath(cacheDir string) string {
 	if f.crawler {
 		return filepath.Join(cacheDir, f.crawlerCacheName())
 	}
-	return filepath.Join(cacheDir, f.cfg.Name+".list")
+	// The same name can be repointed to another publisher on reload.
+	origin := sha256.Sum256([]byte(f.cfg.URL))
+	return filepath.Join(cacheDir, fmt.Sprintf("%s-%x.feed", f.cfg.Name, origin[:8]))
 }
 
 func (f *feed) crawlerCacheName() string {

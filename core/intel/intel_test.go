@@ -525,7 +525,7 @@ func TestURLFeedFetchAndCache(t *testing.T) {
 	if name, ok := p.FeedMatch(netip.MustParseAddr("203.0.113.5"), FeedActionChallenge); !ok || name != "remote" {
 		t.Fatalf("want challenge hit on remote, got (%q, %v)", name, ok)
 	}
-	if _, err := os.Stat(filepath.Join(cacheDir, "remote.list")); err != nil {
+	if _, err := os.Stat(p.feeds[0].cachePath(cacheDir)); err != nil {
 		t.Fatalf("cache file not written: %v", err)
 	}
 	p.Close()
@@ -546,13 +546,22 @@ func TestURLFeedFetchAndCache(t *testing.T) {
 	if !st.Loaded || st.LoadedFrom != "cache" || st.Entries != 1 {
 		t.Fatalf("unexpected status: %+v", st)
 	}
+	// Repointing a named feed must not attribute the previous publisher's
+	// addresses to the new source, either from memory or from disk.
+	cfg.Feeds[0].URL = srv.URL + "/replacement"
+	replacement, err := New(cfg, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer replacement.Close()
+	replacement.SeedURLFeedsFrom(p2)
+	if !replacement.feeds[0].loadCache(cacheDir).IsZero() || replacement.feeds[0].status().Loaded {
+		t.Fatal("replacement URL reused the previous publisher's list")
+	}
 }
 
 func TestURLFeedCacheDoesNotReplaceInheritedState(t *testing.T) {
 	cacheDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(cacheDir, "remote.list"), []byte("192.0.2.0/24\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	cfg := Config{CacheDir: cacheDir, Feeds: []FeedConfig{
 		{Name: "remote", URL: "https://example.test/feed", Refresh: time.Hour, Action: FeedActionDeny},
 	}}
@@ -561,6 +570,9 @@ func TestURLFeedCacheDoesNotReplaceInheritedState(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer old.Close()
+	if err := os.WriteFile(old.feeds[0].cachePath(cacheDir), []byte("192.0.2.0/24\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := old.feeds[0].install([]byte("203.0.113.0/24\n"), "url", time.Now()); err != nil {
 		t.Fatal(err)
 	}

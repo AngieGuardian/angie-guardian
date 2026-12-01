@@ -6,6 +6,7 @@
 package safefile
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -32,12 +33,14 @@ func ReadWithInfo(path string, max int64) ([]byte, os.FileInfo, error) {
 	if st.Size() > max {
 		return nil, nil, fmt.Errorf("%s exceeds the %d-byte size limit", path, max)
 	}
-	raw, err := io.ReadAll(io.LimitReader(f, max+1))
+	// Leave room for ReadFrom to check EOF without growing a full buffer.
+	buf := bytes.NewBuffer(make([]byte, 0, st.Size()+bytes.MinRead))
+	_, err = buf.ReadFrom(io.LimitReader(f, max+1))
 	if err != nil {
 		return nil, nil, err
 	}
-	if int64(len(raw)) > max {
+	if int64(buf.Len()) > max {
 		return nil, nil, fmt.Errorf("%s exceeds the %d-byte size limit", path, max)
 	}
-	return raw, st, nil
+	return buf.Bytes(), st, nil
 }

@@ -100,6 +100,12 @@ type mmdbFile struct {
 }
 
 func openMMDB(path string, kind mmdbKind) (*mmdbFile, error) {
+	// Sample the path before opening it, as maybeReload does. If an updater
+	// renames a replacement during Open, the next poll sees the new inode.
+	st, err := os.Stat(path)
+	if err != nil {
+		return nil, fmt.Errorf("stat mmdb %s: %w", path, err)
+	}
 	r, err := maxminddb.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("open mmdb %s: %w", path, err)
@@ -108,11 +114,8 @@ func openMMDB(path string, kind mmdbKind) (*mmdbFile, error) {
 		_ = r.Close()
 		return nil, fmt.Errorf("open mmdb %s: %q is not a %s database", path, r.Metadata.DatabaseType, kind)
 	}
-	f := &mmdbFile{path: path, kind: kind}
+	f := &mmdbFile{path: path, kind: kind, mtime: st.ModTime(), size: st.Size(), info: st}
 	f.reader.Store(newMMDBReader(r))
-	if st, err := os.Stat(path); err == nil {
-		f.mtime, f.size, f.info = st.ModTime(), st.Size(), st
-	}
 	return f, nil
 }
 

@@ -370,14 +370,16 @@ func run(configPath, profileDir string) error {
 		return nil
 	}
 	// preflight answers "would SIGHUP apply the on-disk config?" for the admin
-	// endpoint: same load and same static-field diff as reload, applying
-	// nothing.
+	// endpoint, including startup-required local artifacts.
 	preflight := func() ([]string, error) {
 		next, err := core.LoadConfig(configPath)
 		if err != nil {
 			return nil, err
 		}
-		return staticConfigChanges(runningStatic, next), nil
+		if changed := staticConfigChanges(runningStatic, next); len(changed) != 0 {
+			return changed, nil
+		}
+		return nil, core.ValidateConfigArtifacts(next, log)
 	}
 
 	guard := httptransport.New(engine, powMgr, st, m, log)

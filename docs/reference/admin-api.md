@@ -369,6 +369,9 @@ means `blocks_active` is a lower bound (or `-1` while the mirror has not seeded)
 never the result of an expensive fallback scan. Long-horizon numbers live in
 `/metrics`.
 
+`reload_available` reports whether the daemon supports preflight and reload.
+Use `GET /admin/reload/preflight` to validate the on-disk configuration.
+
 The `challenges` object carries the lifecycle counters (`issued`, `solved`,
 `network_handover`, `failed`, ...), the mean client-reported solve time, and,
 once any redemption has failed, a `failures` map with the per-reason split

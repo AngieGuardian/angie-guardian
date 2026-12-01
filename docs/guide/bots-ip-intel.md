@@ -265,8 +265,10 @@ Feed handling in short:
 
 - **URL feeds** are fetched in the background: startup never blocks on a
   remote, a failed refresh keeps the last good list (retrying within 5
-  minutes), and `cache_dir` seeds the list at boot so a restart opens no
-  window. A hot config reload carries the in-memory last-good state forward
+  minutes), and `cache_dir` seeds the list at boot when the cached name and
+  URL match. On the first restart after upgrading from name-only `.list`
+  caches, each URL feed becomes active after its first successful fetch.
+  A hot config reload carries the in-memory last-good state forward
   when a URL feed keeps the same name and URL, so there is no enforcement gap
   even with `cache_dir` unset and the remote down during reload.
 - **Local `file:` feeds** must exist at startup (fail-fast, like the WAF rules

@@ -632,8 +632,9 @@ func (s *AdminServer) handleStats(w http.ResponseWriter, r *http.Request) {
 		byReason[reasonCat(d.Reason)]++
 	}
 	out := map[string]any{
-		"blocks_active":   blocksActive,
-		"blocks_complete": blocksComplete,
+		"reload_available": s.preflight != nil && s.reload != nil,
+		"blocks_active":    blocksActive,
+		"blocks_complete":  blocksComplete,
 		"recent": map[string]any{
 			// Decisions only, matching by_reason. by_action carries the solve
 			// count for anyone who wants the ring's full contents.

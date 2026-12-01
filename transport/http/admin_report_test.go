@@ -470,13 +470,12 @@ func TestDashboardReloadControlContract(t *testing.T) {
 	ts, _ := reportServer(t, reportYAML)
 	body, _ := io.ReadAll(adminReq(t, ts, "GET", "/admin/dashboard", "", "").Body)
 	page := string(body)
-	for _, want := range []string{"/admin/reload/preflight", "/admin/reload", "restart_required"} {
+	for _, want := range []string{"stats.reload_available", "/admin/reload/preflight", "/admin/reload", "restart_required"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("dashboard does not reference %q", want)
 		}
 	}
-	// Ships hidden: an embedded build with no reload closure answers 503 on the
-	// preflight, and the page only reveals the button after that probe passes.
+	// The first stats response reveals the control on servers that support reload.
 	if !strings.Contains(page, `<button id="reload" hidden`) {
 		t.Error("reload button is not hidden by default; a daemon without a reload closure would show a button that can only fail")
 	}

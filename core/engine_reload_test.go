@@ -175,14 +175,17 @@ func TestEngineReloadPreservesLoadedURLReputationFeed(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	cfg := loadTestConfig(t, fmt.Sprintf(`
+	cacheDir := t.TempDir()
+	yaml := fmt.Sprintf(`
 store: { backend: memory }
 reputation:
+  cache_dir: %q
   feeds:
     - { name: remote-deny, url: %q, refresh: 1m, action: deny }
 defaults:
   reputation: { enabled: true }
-`, srv.URL))
+`, cacheDir, srv.URL)
+	cfg := loadTestConfig(t, yaml)
 	st := store.NewMemory()
 	t.Cleanup(func() { st.Close() })
 	e, err := NewEngine(cfg, st, nil, slog.Default())
@@ -192,13 +195,19 @@ defaults:
 	t.Cleanup(e.Close)
 
 	r := req("x.test", "203.0.113.7", "/", "Mozilla")
+	var cacheFile string
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		if d := e.Evaluate(t.Context(), r); d.Action == ActionDeny && d.Reason == "reputation:remote-deny" {
+		files, err := filepath.Glob(filepath.Join(cacheDir, "*.feed"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if d := e.Evaluate(t.Context(), r); d.Action == ActionDeny && d.Reason == "reputation:remote-deny" && len(files) == 1 {
+			cacheFile = files[0]
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("initial URL reputation feed never loaded")
+			t.Fatal("initial URL reputation feed never loaded and persisted")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -206,21 +215,28 @@ defaults:
 	// A reload must not replace the loaded deny set with an empty provider just
 	// because URL refresh is asynchronous and the source is currently down.
 	available.Store(false)
-	cacheDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(cacheDir, "remote-deny.list"), []byte("192.0.2.0/24\n"), 0o600); err != nil {
+	if err := os.WriteFile(cacheFile, []byte("192.0.2.0/24\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	reloadCfg := loadTestConfig(t, fmt.Sprintf(`
-store: { backend: memory }
-reputation:
-  cache_dir: %q
-  feeds:
-    - { name: remote-deny, url: %q, refresh: 1m, action: deny }
-defaults:
-  reputation: { enabled: true }
-`, cacheDir, srv.URL))
+	reloadCfg := loadTestConfig(t, yaml)
 	if err := e.Reload(reloadCfg); err != nil {
 		t.Fatal(err)
+	}
+	// The cache seed runs asynchronously before the first fetch. Wait until
+	// that pass has finished, so an early decision cannot hide a stale seed.
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		feed := e.Intel().Status().Feeds[0]
+		if feed.LoadedFrom == "cache" {
+			t.Fatal("reload replaced the inherited list with its stale disk cache")
+		}
+		if feed.LastError != "" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("reloaded provider never attempted a refresh")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 	if d := e.Evaluate(t.Context(), r); d.Action != ActionDeny || d.Reason != "reputation:remote-deny" {
 		t.Fatalf("reload dropped last good URL feed: got %s/%s", d.Action, d.Reason)
