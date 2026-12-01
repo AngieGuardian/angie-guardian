@@ -33,9 +33,17 @@ func TestPublishedCrawlerThroughAngie(t *testing.T) {
 		t.Fatal("verified crawler was not counted")
 	}
 
+	const searchUA = "Mozilla/5.0 (compatible; OAI-SearchBot/1.4; +https://openai.com/searchbot)"
+	resp = get(t, "/ordered/items", host, searchUA, headers)
+	if body := bodyOf(t, resp); resp.StatusCode != http.StatusOK || !strings.Contains(body, "Hostname:") {
+		t.Fatalf("search crawler did not reach origin: %d %s", resp.StatusCode, body)
+	}
 	before = backendCount(t)
 	cases := []struct{ ip, ua string }{
 		{crawlerIP, "Mozilla/5.0"},
+		{crawlerIP, "ChatGPT-User/1.0"},
+		{crawlerIP, "GPTBot/1.4"},
+		{"192.0.2.26", searchUA},
 		{"192.0.2.26", crawlerUA},
 	}
 	for _, tc := range cases {

@@ -461,6 +461,46 @@ defaults:
 	}
 }
 
+func TestPublishedBotPresetSources(t *testing.T) {
+	for _, tc := range []struct {
+		name, ua, url string
+		format        intel.CrawlerFormat
+	}{
+		{"oai-searchbot", "Mozilla/5.0 (compatible; OAI-SearchBot/1.0)", "https://openai.com/searchbot.json", 0},
+		{"perplexitybot", "Mozilla/5.0 (compatible; PerplexityBot/1.0)", "https://www.perplexity.ai/perplexitybot.json", 0},
+		{"duckassistbot", "Mozilla/5.0 (compatible; DuckAssistBot/1.0)", "https://duckduckgo.com/duckassistbot.json", 0},
+		{"claude-searchbot", "Mozilla/5.0 (compatible; Claude-SearchBot/1.0)", "https://claude.com/crawling/bots.json", 0},
+		{"mistralai-index", "Mozilla/5.0 (compatible; MistralAI-Index/1.0)", "https://mistral.ai/mistralai-index-ips.json", 0},
+		{"discordbot", "Mozilla/5.0 (compatible; Discordbot/1.0)", "https://cdn.discordapp.com/ipranges/discord.txt", intel.CrawlerPlainText},
+		{"chatgpt-user", "Mozilla/5.0 (compatible; ChatGPT-User/1.0)", "https://openai.com/chatgpt-user.json", 0},
+		{"claude-user", "Mozilla/5.0 (compatible; Claude-User/1.0)", "https://claude.com/crawling/bots.json", 0},
+		{"perplexity-user", "Mozilla/5.0 (compatible; Perplexity-User/1.0)", "https://www.perplexity.ai/perplexity-user.json", 0},
+		{"mistralai-user", "Mozilla/5.0 (compatible; MistralAI-User/1.0)", "https://mistral.ai/mistralai-user-ips.json", 0},
+		{"amzn-user", "Mozilla/5.0 (compatible; Amzn-User/1.0)", "https://developer.amazon.com/amazonbot/live-ip-addresses/", intel.CrawlerAmazonHTML},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := loadTestConfig(t, "domains: {site.test: {verified_bots: {bots: [{name: "+tc.name+"}]}}}")
+			bots := cfg.ConfigFor("site.test", "/").VerifiedBots
+			sources := cfg.IntelConfig().Crawlers
+			if len(sources) != 1 || sources[0].Name != tc.name || sources[0].URL != tc.url || sources[0].Format != tc.format {
+				t.Fatalf("unexpected sources: %+v", sources)
+			}
+			ua := strings.ToLower(tc.ua)
+			if bot := bots.match(ua); bot == nil || bot.crawlerSource != tc.name {
+				t.Fatalf("unexpected identity for %s: %+v", ua, bot)
+			}
+			if cfg.ConfigFor("other.test", "/").VerifiedBots.match(ua) != nil {
+				t.Fatal("matched on unconfigured host")
+			}
+			for _, sibling := range []string{"duckduckbot/1.1", "gptbot/1.4", "claudebot/1.0", "claude-user/1.0", "claude-searchbot/1.0", "chatgpt-user/1.0", "amazonbot/0.1", "amzn-searchbot/0.1"} {
+				if !strings.HasPrefix(sibling, tc.name+"/") && bots.match(sibling) != nil {
+					t.Errorf("claimed sibling %s", sibling)
+				}
+			}
+		})
+	}
+}
+
 // A custom thresholds entry at the defaults level must merge with the
 // built-ins, not replace them: tamper/pow_fail scoring is documented as on by
 // default and must survive an operator adding one unrelated rate.

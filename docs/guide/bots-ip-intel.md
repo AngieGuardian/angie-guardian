@@ -55,6 +55,23 @@ The table below lists every built-in preset:
 | `barkrowler` | Babbar SEO | [Reverse DNS under `babbar.eu`](https://www.babbar.tech/crawler) |
 | `ahrefsbot` | Ahrefs backlink index | [Reverse DNS under `ahrefs.com` or `ahrefs.net`](https://ahrefs.com/robot/) |
 | `lumar` | Lumar SEO site audits | [Published static and regional IP list](https://www.lumar.io/spdr/). Stealth crawls use a separate shared pool. |
+| `oai-searchbot` | ChatGPT Search | [Published IP list](https://openai.com/searchbot.json) |
+| `perplexitybot` | Perplexity search index | [Published IP list](https://www.perplexity.ai/perplexitybot.json) |
+| `duckassistbot` | Real-time sources for DuckDuckGo answers | [Published IP list](https://duckduckgo.com/duckassistbot.json) |
+| `claude-searchbot` | Claude search discovery | [Published IP list](https://claude.com/crawling/bots.json) |
+| `mistralai-index` | Mistral search index | [Published IP list](https://mistral.ai/mistralai-index-ips.json) |
+| `discordbot` | Link previews in Discord | [Published IP list](https://cdn.discordapp.com/ipranges/discord.txt) |
+| `pinterestbot` | Pinterest Pins and media | [Reverse and forward DNS under `pinterest.com` or `pinterestcrawler.com`](https://help.pinterest.com/en/business/article/pinterestbot) |
+| `chatgpt-user` | Pages requested by ChatGPT users | [Published IP list](https://openai.com/chatgpt-user.json) |
+| `claude-user` | Pages requested by Claude users | [Published IP list](https://claude.com/crawling/bots.json) |
+| `perplexity-user` | Pages requested by Perplexity users | [Published IP list](https://www.perplexity.ai/perplexity-user.json) |
+| `mistralai-user` | Pages requested by Mistral users | [Published IP list](https://mistral.ai/mistralai-user-ips.json) |
+| `amzn-user` | Live information requested by Amazon users, including through Alexa | [Published IP list](https://developer.amazon.com/amazonbot/live-ip-addresses/) |
+
+Some publishers share addresses between roles. Guardian checks the configured
+User-Agent as well as the source address. For example, enabling `oai-searchbot`
+alone exempts ChatGPT Search. Add `chatgpt-user` on the same site to also exempt
+user-requested fetches.
 
 `spoof_action` defaults to `continue`, so unverified requests follow normal
 site policy. Set it to `deny` to reject a confirmed mismatch and record a
