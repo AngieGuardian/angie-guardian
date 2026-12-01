@@ -38,6 +38,7 @@ import (
 // The buffer is per-instance and cleared on restart: a live operator view,
 // not an audit log (that role belongs to the structured decision log).
 type RecentDecision struct {
+	RequestID    string    `json:"request_id,omitempty"`
 	Time         time.Time `json:"time"`
 	Host         string    `json:"host"`
 	IP           string    `json:"ip"`

@@ -9,6 +9,8 @@ package httptransport
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -211,6 +213,20 @@ func (s *Server) fillRequestContext(r *http.Request, req *core.RequestContext, h
 	}
 }
 
+const hdrRequestID = "X-Guardian-Request-Id"
+
+func normalizedRequestID(values []string) string {
+	if len(values) != 1 || len(values[0]) != 32 {
+		return ""
+	}
+	for _, c := range values[0] {
+		if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'F' || c >= 'a' && c <= 'f') {
+			return ""
+		}
+	}
+	return strings.ToLower(values[0])
+}
+
 // handleAuth answers Angie's auth_request subrequest: 2xx lets the request
 // through, 401 diverts to @guardian_challenge, 403 to @guardian_denied.
 func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
@@ -219,6 +235,13 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 	s.fillRequestContext(r, &borrowed.request, borrowed.values)
 	defer releaseAuthContext(borrowed)
 	req := &borrowed.request
+	req.RequestID = normalizedRequestID(r.Header.Values(hdrRequestID))
+	if req.RequestID == "" {
+		var id [16]byte
+		rand.Read(id[:])
+		req.RequestID = hex.EncodeToString(id[:])
+	}
+	w.Header().Set(hdrRequestID, req.RequestID)
 
 	// Load-shedding: when the daemon is saturated, admit a bounded number of
 	// full evaluations. Over the bound, a client holding a valid token still
@@ -322,6 +345,7 @@ func (s *Server) handleAuth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) logDecision(req *core.RequestContext, d core.Decision) {
 	s.log.Info("decision",
+		"request_id", req.RequestID,
 		"action", d.Action,
 		"reason", d.Reason,
 		"pow_exemption", d.PoWExemption,

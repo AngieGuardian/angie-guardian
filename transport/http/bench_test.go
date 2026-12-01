@@ -44,6 +44,7 @@ const benchUA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537
 // authRequest builds the subrequest the Angie glue sends, header for header.
 func authRequest(path, host, ip, ua, cookie string) *http.Request {
 	r := httptest.NewRequest(http.MethodGet, "/auth", nil)
+	r.Header.Set(hdrRequestID, "0123456789abcdef0123456789abcdef")
 	r.Header.Set(hdrHost, host)
 	r.Header.Set("X-Guardian-Method", http.MethodGet)
 	r.Header.Set(hdrURI, path)
@@ -141,4 +142,19 @@ func BenchmarkRequestContext(b *testing.B) {
 			b.Fatal("empty host")
 		}
 	}
+}
+
+func BenchmarkAuthMissingRequestID(b *testing.B) {
+	srv := benchServer(b, benchAuthYAML)
+	b.ReportAllocs()
+	b.ResetTimer()
+	b.RunParallel(func(pb *testing.PB) {
+		r := authRequest("/products/1234?page=2", "plain.test", "198.51.100.7", benchUA, "")
+		r.Header.Del(hdrRequestID)
+		w := newBenchWriter()
+		for pb.Next() {
+			clear(w.h)
+			srv.ServeHTTP(w, r)
+		}
+	})
 }

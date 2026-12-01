@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -393,9 +394,13 @@ func recentWindow(snap core.RecentDecisionSnapshot) recentWindowView {
 // ?action=deny|challenge|refuse|solve|redeem_fail|redeem_retry, ?reason=<prefix>,
 // ?reason_category=<exact category>, ?host=<exact normalized host>,
 // ?path=<exact normalized path>, ?ua=<exact User-Agent>,
-// ?country=<exact ISO alpha-2 code>, ?ip=<exact ip>, ?view=compact.
+// ?country=<exact ISO alpha-2 code>, ?ip=<exact ip>, ?request_id=<32 hex digits>, ?view=compact.
 func (s *AdminServer) handleDecisions(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid query encoding"})
+		return
+	}
 	limit := 50
 	if v := q.Get("limit"); v != "" {
 		if v == "all" {
@@ -412,6 +417,11 @@ func (s *AdminServer) handleDecisions(w http.ResponseWriter, r *http.Request) {
 	view := q.Get("view")
 	if view != "" && view != "compact" {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "view must be compact when set"})
+		return
+	}
+	requestID := normalizedRequestID(q["request_id"])
+	if q.Has("request_id") && requestID == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "request_id must be one 32-digit hexadecimal ID"})
 		return
 	}
 	action, reason := q.Get("action"), q.Get("reason")
@@ -470,7 +480,7 @@ func (s *AdminServer) handleDecisions(w http.ResponseWriter, r *http.Request) {
 		return info
 	}
 	matches := func(d core.RecentDecision) bool {
-		return (action == "" || d.Action == action) &&
+		return (requestID == "" || d.RequestID == requestID) && (action == "" || d.Action == action) &&
 			(reason == "" || strings.HasPrefix(d.Reason, reason)) &&
 			(reasonCategory == "" || reasonCat(d.Reason) == reasonCategory) &&
 			(!filterHost || stateless.NormalizeHost(d.Host) == host) &&

@@ -25,7 +25,7 @@ BenchmarkEvaluatePoWTokenCached 3
 BenchmarkEvaluateChallengeDecision 4
 BenchmarkRecordEvent 6
 BenchmarkVerifyTokenCached 0
-BenchmarkAuthAllow 4
+BenchmarkAuthAllow 5
 BenchmarkIssue 5
 BenchmarkIssueMixedCaseHost 6
 BenchmarkIssueStateless 7

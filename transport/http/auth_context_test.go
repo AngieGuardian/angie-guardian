@@ -18,10 +18,11 @@ func TestAuthContextResetClearsRequest(t *testing.T) {
 	r.Header.Set("Referer", "first-referer")
 	c.headers = r.Header
 	s.fillRequestContext(r, &c.request, c.values)
+	c.request.RequestID = "0123456789abcdef0123456789abcdef"
 	c.request.NormalizedPath()
 	c.request.LowerUA()
 	resetAuthContext(c)
-	if len(c.values("Referer")) != 0 || c.values("host")[0] != "" || c.request.Cookie != "" || c.request.LowerUA() != "" {
+	if c.request.RequestID != "" || len(c.values("Referer")) != 0 || c.values("host")[0] != "" || c.request.Cookie != "" || c.request.LowerUA() != "" {
 		t.Fatal("released context exposes previous request data")
 	}
 }
