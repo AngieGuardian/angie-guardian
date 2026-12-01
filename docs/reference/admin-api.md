@@ -656,12 +656,16 @@ offload manager is not active.
 {"status":"reconcile scheduled"}
 ```
 
-## Attack mode
+## Traffic observer
 
 ### `GET /admin/traffic-observer`
 
-Returns `enabled: false` when disabled. When enabled, returns the replica identity, checkpoint status, scoped observations and recent completed intervals. See [Traffic observer](/guide/traffic-observer) for fields, units and retention.
+Returns `enabled: false` when disabled. When enabled, returns the replica
+identity, checkpoint status, scoped observations and recent completed
+intervals. See [Traffic observer](/guide/traffic-observer) for how to interpret
+the readings.
 
+## Attack mode
 
 ### `GET /admin/attack`
 

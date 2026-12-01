@@ -185,7 +185,7 @@ For PROXY protocol, configure the listener and use
 `real_ip_header proxy_protocol`. Verify client addresses in access logs
 before enabling behavioural blocks or kernel offload.
 
-## JSON access logs (for the anomaly trainer)
+## JSON access logs {#json-access-logs-for-the-anomaly-trainer}
 
 Include the shipped `angie-json-log.conf` once in `http {}`. Select
 `guardian_json` on each protected server that needs JSON logs.
@@ -197,7 +197,9 @@ include angie-json-log.conf;
 access_log /var/log/angie/example.com.access.json guardian_json;
 ```
 
-See [Train the Anomaly Model](/guide/anomaly) for log requirements.
+The `guardian_json` format records Angie's `request_id`. Use it to
+[find a retained Guardian decision in the dashboard](/guide/admin#ip-lookup).
+See [Train the Anomaly Model](/guide/anomaly) for training log requirements.
 
 ## Keep Guardian decisions out of a Fail2Ban input log
 

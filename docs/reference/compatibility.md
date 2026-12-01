@@ -28,6 +28,6 @@ migration notes in the release before deploying.
 
 1. Replace `angie-guardian.conf` and `angie-guardian-location.conf` with the copies in the 2.0.0 archive’s `deploy/` directory, or merge their changes into your local copies. Update `angie-json-log.conf` if you use the `guardian_json` access log. The installer preserves existing snippets that differ from the release.
 2. Run `sudo angie -t && sudo systemctl reload angie` and wait for the old Angie workers to drain. Angie will then overwrite client-supplied request IDs on the auth subrequest.
-3. Upgrade Guardian. To check correlation, look up a new access-log request ID for a retained decision on the replica that handled it.
+3. Upgrade Guardian. To check correlation, [look up a new access-log request ID](/guide/admin#ip-lookup) for a retained decision on the replica that handled it.
 
 The traffic observer is off by default. To enable it, select hosts or routes and set `traffic_pressure.mode` to `observe`. [Traffic observer guide](/guide/traffic-observer)

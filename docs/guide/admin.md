@@ -31,7 +31,19 @@ check model coverage, and **IP intelligence** for GeoIP databases and feed
 refresh errors. **Crawler feeds** shows the background crawler address lists,
 their source, last successful refresh, and whether each list is still usable.
 
-### IP lookup
+### Traffic observer
+
+The **Traffic observer** panel appears when observation is enabled. It shows
+the latest complete minute and recent periods of sustained traffic pressure
+on the selected hosts and routes. See [Traffic observer](/guide/traffic-observer)
+for setup and how to interpret the readings.
+
+### Find IP or request ID {#ip-lookup}
+
+Use the dashboard search to look up an IP address or trace a request to its
+retained Guardian decision.
+
+#### Look up an IP address
 
 Enter an IPv4 or IPv6 address, or click an IP in **Recent decisions**,
 **Active blocks** or **Top offenders**. The card combines block status,
@@ -41,13 +53,12 @@ bookmarkable.
 
 ![IP lookup with block controls, GeoIP and ASN data, and recent decisions](/dashboard-lookup.png)
 
-### Find a request from the Angie access log
+#### Find a request from the Angie access log
 
-Copy `request_id` from a protected site's `guardian_json` access log and paste
-it into **Find IP or request ID**. The result shows the action, reason and
+Paste the `request_id` from a protected site's `guardian_json` access log, or
+click an ID in **Recent decisions**. The result shows the action, reason and
 request details. Select the IP for its report, or share the dashboard URL
-with another authenticated operator. IDs in recent decision rows open the
-same lookup.
+with another authenticated operator.
 
 **Before upgrading Guardian**, replace `angie-guardian.conf` and
 `angie-guardian-location.conf` with the release copies, or merge their changes
