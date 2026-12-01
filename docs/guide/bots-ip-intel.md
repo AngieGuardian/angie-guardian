@@ -170,10 +170,10 @@ sudo mv GeoLite2-ASN.mmdb.new GeoLite2-ASN.mmdb
 That is Country (8.8 MB) plus ASN (12 MB); swap Country for `GeoLite2-City.mmdb`
 if you want city and region labels, as the next section explains.
 
-Guardian polls both files once a minute and reloads on any size or timestamp
-change; a failed reload keeps the previously loaded data. Downloading to
-`.new` and `mv`-ing into place matters: the rename is atomic, so the poll
-never catches a half-written database. Re-run the snippet from a weekly cron,
+Guardian checks both files once a minute. It detects a replacement even if
+the size and modification time match. A failed reload keeps the last good
+database. Download to `.new` and rename it into place so Guardian always
+sees a complete file. Re-run the snippet from a weekly cron,
 or use [`geoipupdate`](https://github.com/maxmind/geoipupdate) with a free
 MaxMind licence key, which replaces files the same way. The data is MaxMind's,
 under the [GeoLite2 EULA](https://www.maxmind.com/en/geolite2/eula).

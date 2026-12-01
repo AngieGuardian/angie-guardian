@@ -770,7 +770,9 @@ changes to startup-only fields return `422` and leave the running config active.
 ### `GET /admin/reload/preflight`
 
 Validate the on-disk `guardian.yaml` and report which edits require a
-restart. This check leaves the running config active.
+restart. If no restart is required, also check local WAF rules, anomaly
+models, GeoIP databases, and file-based reputation feeds. This check leaves
+the running config active.
 
 ```json
 {"reloadable":true,"restart_required":[]}
@@ -780,8 +782,8 @@ restart. This check leaves the running config active.
 {"reloadable":false,"restart_required":["listen","store.backend"]}
 ```
 
-A config that does not load at all is reported with `422` and the parse error
-in `error`, exactly what a reload would be rejected for.
+If the config or a local file fails validation, the response is `422`
+with the details in `error`.
 
 ## Dashboard
 
