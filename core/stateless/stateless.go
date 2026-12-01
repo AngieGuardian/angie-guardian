@@ -28,6 +28,7 @@ import (
 // so it can be populated from an HTTP request (sidecar), a WASM host call, or
 // a future cgo struct.
 type RequestContext struct {
+	RequestID  string // diagnostic ID supplied by the auth transport
 	Host       string
 	Method     string
 	URI        string // path with query string, as received

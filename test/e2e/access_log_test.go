@@ -100,6 +100,7 @@ func TestGuardianProductionLoggingConfiguration(t *testing.T) {
 }
 
 type accessRecord struct {
+	RequestID          string  `json:"request_id"`
 	Time               string  `json:"time"`
 	IP                 string  `json:"remote_addr"`
 	Host               string  `json:"host"`
@@ -137,6 +138,11 @@ func angieFile(t *testing.T, ctr testcontainers.Container, path string) string {
 // between the client receiving the body and Angie's log phase completing.
 func accessLogRecord(t *testing.T, ctr testcontainers.Container, uri string) (accessRecord, []byte) {
 	t.Helper()
+	return accessLogRecordStatus(t, ctr, uri, 0)
+}
+
+func accessLogRecordStatus(t *testing.T, ctr testcontainers.Container, uri string, status int) (accessRecord, []byte) {
+	t.Helper()
 	deadline := time.Now().Add(3 * time.Second)
 	for {
 		var found []byte
@@ -149,7 +155,7 @@ func accessLogRecord(t *testing.T, ctr testcontainers.Container, uri string) (ac
 			if err := json.Unmarshal([]byte(line), &r); err != nil {
 				t.Fatalf("invalid rendered JSON: %v: %s", err, line)
 			}
-			if r.URI == uri {
+			if r.URI == uri && (status == 0 || status == r.Status) {
 				if found != nil {
 					t.Fatalf("duplicate access record for %s", uri)
 				}
@@ -214,6 +220,59 @@ func assertAccessDecision(t *testing.T, ctr testcontainers.Container, uri, actio
 		t.Errorf("trainer rejected rendered extended record: %v", err)
 	}
 	return r
+}
+
+func TestGuardianRequestCorrelation(t *testing.T) {
+	clearGatewayBlocks()
+	t.Cleanup(clearGatewayBlocks)
+	ctr, err := stack.ServiceContainer(t.Context(), "angie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	uri := uniqueAuditURI("/")
+	const forged = "0123456789abcdef0123456789abcdef"
+	var previous string
+	for _, status := range []int{200, 403} {
+		req, err := http.NewRequestWithContext(t.Context(), "GET", site+uri, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "rules.localhost"
+		req.Header.Set("User-Agent", browserUA)
+		req.Header.Set("X-Guardian-Request-ID", forged)
+		if status == 200 {
+			req.Header.Set("Accept", "application/vnd.guardian.e2e+json")
+		}
+		resp, err := noRedirect.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != status {
+			t.Fatalf("status %d, want %d", resp.StatusCode, status)
+		}
+		rec, _ := accessLogRecordStatus(t, ctr, uri, status)
+		if len(rec.RequestID) != 32 || rec.RequestID == forged || rec.RequestID == previous {
+			t.Fatalf("unexpected access log ID %q", rec.RequestID)
+		}
+		previous = rec.RequestID
+		if status == 403 {
+			reply := adminReq(t, "GET", "/admin/decisions?request_id="+rec.RequestID, nil)
+			body, err := io.ReadAll(reply.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var rows struct {
+				Decisions []struct {
+					RequestID string `json:"request_id"`
+					Reason    string `json:"reason"`
+				} `json:"decisions"`
+			}
+			if err = json.Unmarshal(body, &rows); err != nil || len(rows.Decisions) != 1 || rows.Decisions[0].RequestID != rec.RequestID || rows.Decisions[0].Reason != "waf:api-client-fallback" {
+				t.Fatalf("lookup for %s: %s (%v)", rec.RequestID, body, err)
+			}
+		}
+	}
 }
 
 func TestGuardianAccessLogging(t *testing.T) {

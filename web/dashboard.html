@@ -280,9 +280,11 @@
   a.ip-link, a.drill-link { color: inherit; cursor: pointer;
                            text-decoration: underline dotted; text-underline-offset: 2px; }
   a.ip-link:hover, a.drill-link:hover { text-decoration-style: solid; }
-  #lookup-card { background: var(--surface); border: 1px solid var(--border);
+  #request-card, #lookup-card { background: var(--surface); border: 1px solid var(--border);
                  border-radius: 10px; padding: 0.8rem 1rem 0.9rem; }
   #lookup-card .toolbar { margin: 0 0 0.35rem; }
+  #request-card, .request-link { overflow-wrap: anywhere; }
+  #request-card p { margin: 0.4rem 0; }
   #lu-ip { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
   #lu-feeds { display: flex; flex-wrap: wrap; gap: 0.75rem; }
   #lu-feeds:not(:empty) { margin-top: 0.35rem; }
@@ -609,17 +611,18 @@
   <!-- IP lookup: one card answering "what does the daemon know about this
        IP?" from endpoints the page is already authenticated for. Every IP
        rendered elsewhere on the page links here (see ipCell). -->
-  <h2 id="lookup-h2">IP lookup<a class="help"
+  <h2 id="lookup-h2">Find IP or request ID<a class="help"
       href="https://angieguardian.org/guide/admin#ip-lookup"
       target="_blank" rel="noopener noreferrer"
       title="Docs: answering &quot;why was this client denied?&quot;"
       aria-label="Documentation: IP lookup">i</a></h2>
   <form id="lookup-form" class="toolbar">
-    <input id="lookup-ip" placeholder="IP to look up" size="24" autocomplete="off">
+    <input id="lookup-ip" aria-label="IP address or request ID" placeholder="IP address or request ID" size="24" autocomplete="off">
     <button type="submit">Look up</button>
     <button type="button" id="lookup-clear" hidden>Clear</button>
     <span class="err" id="lookup-err"></span>
   </form>
+  <div id="request-card" aria-live="polite" hidden></div>
   <div id="lookup-card" hidden>
     <div class="toolbar">
       <strong id="lu-ip"></strong>
@@ -2053,8 +2056,7 @@
   // An IP cell that doubles as an entry point into the lookup card. A real
   // <a href="?ip=..."> so copy-link and middle-click work; a plain click stays
   // on the page and opens the lookup directly.
-  const ipCell = (ip) => {
-    const cell = td("num", "");
+  const ipLink = (ip) => {
     const link = el("a", "ip-link", ip);
     link.href = "?ip=" + encodeURIComponent(ip);
     link.addEventListener("click", (e) => {
@@ -2062,7 +2064,11 @@
       e.preventDefault();
       openLookup(ip);
     });
-    cell.appendChild(link);
+    return link;
+  };
+  const ipCell = (ip) => {
+    const cell = td("num", "");
+    cell.appendChild(ipLink(ip));
     return cell;
   };
 
@@ -3114,6 +3120,18 @@
       if (d.pow_exemption) {
         reasonCell.appendChild(el("div", "muted", "PoW exemption: " + d.pow_exemption));
       }
+      if (d.request_id) {
+        const link = el("a", "drill-link request-link", d.request_id);
+        link.href = "?request_id=" + encodeURIComponent(d.request_id);
+        link.onclick = (event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+          event.preventDefault();
+          openRequest(d.request_id);
+        };
+        const detail = el("div", "meta");
+        detail.append(link);
+        reasonCell.append(detail);
+      }
       cells.push(reasonCell);
       cells.push(facetCell("host", normalizedHost(d.host), d.host || "(empty)"), ipCell(d.ip));
       if (hasGeo) cells.push(decisionGeoCell(d));
@@ -3277,8 +3295,9 @@
 
   // Keep the lookup shareable: ?ip= mirrors the active lookup, cleared with
   // it. replaceState, not pushState: a lookup is a view, not a navigation.
-  const setLookupURL = (ip) => {
+  const setLookupURL = (ip, requestID) => {
     const params = new URLSearchParams(location.search);
+    if (requestID) params.set("request_id", requestID); else params.delete("request_id");
     if (ip) params.set("ip", ip); else params.delete("ip");
     const qs = params.toString();
     history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
@@ -3413,11 +3432,62 @@
     $("lookup-clear").hidden = false;
   };
 
-  // Entry point shared by the form, the ?ip= deep link and every IP link on
-  // the page. Brackets are stripped so a pasted "[2001:db8::1]" just works.
+  const isRequestID = (id) => /^[0-9a-f]{32}$/i.test(id);
+  const openRequest = async (id) => {
+    const seq = ++lookupSeq;
+    lookupIP = null;
+    $("lookup-card").hidden = true;
+    const card = $("request-card");
+    card.hidden = true;
+    card.replaceChildren();
+    $("lookup-ip").value = id;
+    $("lookup-clear").hidden = false;
+    $("lookup-err").textContent = "";
+    $("lookup-h2").scrollIntoView({behavior: "smooth", block: "start"});
+    if (!isRequestID(id)) {
+      setLookupURL(null);
+      $("lookup-err").textContent = "Enter an IP address or a 32-digit hexadecimal request ID.";
+      return;
+    }
+    id = id.toLowerCase();
+    setLookupURL(null, id);
+    try {
+      const result = await api("/admin/decisions?request_id=" + id);
+      if (seq !== lookupSeq) return;
+      const d = result.decisions.find((row) => row.request_id === id);
+      if (d) {
+        card.append(el("strong", "", d.action + " · " + d.reason),
+          el("p", "", new Date(d.time).toLocaleString()),
+          el("p", "", d.method + " " + d.host + d.uri), ipLink(d.ip),
+          el("p", "meta", "Request ID: " + id));
+        const copy = el("button", "", "Copy request ID");
+        copy.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(id);
+            copy.textContent = "Copied";
+          } catch {
+            $("lookup-ip").value = id;
+            $("lookup-ip").select();
+            copy.textContent = document.execCommand("copy") ? "Copied" : "Press Ctrl/Cmd+C to copy";
+          }
+        };
+        card.append(copy);
+      } else {
+        card.textContent = "No retained decision for this request ID on this instance.";
+      }
+      card.hidden = false;
+    } catch (err) {
+      if (seq === lookupSeq && err.message !== "unauthorized") $("lookup-err").textContent = err.message;
+    }
+  };
+
+  // Accept bracketed addresses copied from URLs.
   const openLookup = (ip) => {
     ip = ip.trim().replace(/^\[|\]$/g, "");
-    if (!ip) return;
+    $("request-card").hidden = true;
+    lookupIP = null;
+    $("lookup-card").hidden = true;
+    setLookupURL(null);
     $("lookup-ip").value = ip;
     doLookup(ip).catch(() => {});
     $("lookup-h2").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -4000,11 +4070,20 @@
     // operator can share a lookup URL with the on-call. Wait for the initial
     // render: on a refresh, scrolling before it has established the document
     // height can stop at the old maximum and leave the lookup off-screen.
-    const linked = new URLSearchParams(location.search).get("ip");
-    tick().finally(() => { if (linked) openLookup(linked); });
+    const params = new URLSearchParams(location.search);
+    const seq = lookupSeq;
+    tick().finally(() => {
+      if (seq !== lookupSeq) return;
+      if (params.has("request_id")) openRequest(params.get("request_id"));
+      else if (params.get("ip")) openLookup(params.get("ip"));
+    });
   };
   const logout = (msg) => {
     diagnostics.reset();
+    lookupSeq++;
+    lookupIP = null;
+    $("request-card").hidden = true;
+    $("lookup-card").hidden = true;
     sessionStorage.removeItem(KEY);
     clearInterval(timer);
     hideReload(); // a reload verdict is about a session that just ended
@@ -4151,13 +4230,17 @@
     }
   });
 
-  // IP lookup: submit looks up, clear closes the card and drops ?ip=.
+  // Only request IDs have a fixed format. The IP endpoints validate addresses.
   $("lookup-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    openLookup($("lookup-ip").value);
+    const value = $("lookup-ip").value.trim();
+    if (!value) return;
+    if (isRequestID(value)) openRequest(value);
+    else openLookup(value);
   });
   $("lookup-clear").addEventListener("click", () => {
     lookupIP = null;
+    $("request-card").hidden = true;
     lookupSeq++; // invalidate any in-flight lookup
     $("lookup-ip").value = "";
     $("lookup-err").textContent = "";

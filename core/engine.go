@@ -419,7 +419,8 @@ func (e *Engine) Evaluate(ctx context.Context, req *RequestContext) Decision {
 	e.metrics.Decision(string(d.Action), reasonCategory(d.Reason), dcfg.label)
 	if d.Action != ActionAllow {
 		e.recent.add(RecentDecision{
-			Time: start, Host: req.Host, IP: req.RemoteAddr,
+			RequestID: req.RequestID,
+			Time:      start, Host: req.Host, IP: req.RemoteAddr,
 			Method: req.Method, URI: req.URI, UA: req.UserAgent,
 			Action: string(d.Action), Reason: d.Reason, PoWExemption: d.PoWExemption,
 		})

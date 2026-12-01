@@ -357,7 +357,7 @@ func TestAdminDecisionDrilldownFiltersCoverFullRing(t *testing.T) {
 	ts, engine := reportServer(t, yaml)
 
 	requests := []core.RequestContext{
-		{Host: "Site.Test:443", Method: "GET", URI: "/probe?x=1", RemoteAddr: "203.0.113.10", UserAgent: "curl/8"},
+		{RequestID: "abcdef0123456789abcdef0123456789", Host: "Site.Test:443", Method: "GET", URI: "/probe?x=1", RemoteAddr: "203.0.113.10", UserAgent: "curl/8"},
 		{Host: "other.test", Method: "POST", URI: "/other", RemoteAddr: "203.0.113.11", UserAgent: ""},
 		{Host: "site.test", Method: "GET", URI: "/other?next=1", RemoteAddr: "203.0.113.12", UserAgent: "browser/1"},
 	}
@@ -376,6 +376,15 @@ func TestAdminDecisionDrilldownFiltersCoverFullRing(t *testing.T) {
 		return out
 	}
 
+	matching := assertCount("request_id=ABCDEF0123456789ABCDEF0123456789&limit=1", 1)
+	if matching["decisions"].([]any)[0].(map[string]any)["request_id"] != requests[0].RequestID {
+		t.Fatal("missing full-row request ID")
+	}
+	compact := assertCount("request_id="+requests[0].RequestID+"&view=compact", 1)
+	if _, ok := compact["decisions"].([]any)[0].(map[string]any)["request_id"]; ok {
+		t.Fatal("compact row exposes request ID")
+	}
+	assertCount("request_id="+requests[0].RequestID+"&action=allow", 0)
 	assertCount("host=SITE.TEST:443", 2)
 	assertCount("path=%2Fprobe", 1)
 	assertCount("ua=curl%2F8", 1)
@@ -390,7 +399,11 @@ func TestAdminDecisionDrilldownFiltersCoverFullRing(t *testing.T) {
 		t.Errorf("limited drill-down = %v, want count=1 matched=2 truncated=true", limited)
 	}
 
-	for _, query := range []string{"country=", "country=NLD", "country=N1", "reason_category="} {
+	for _, query := range []string{
+		"request_id=", "request_id=no", "request_id=%ZZ", "limit=1&request_id=%ZZ",
+		"request_id=" + requests[0].RequestID + "&request_id=" + requests[0].RequestID,
+		"country=", "country=NLD", "country=N1", "reason_category=",
+	} {
 		if resp := adminReq(t, ts, http.MethodGet, "/admin/decisions?"+query, adminToken, ""); resp.StatusCode != http.StatusBadRequest {
 			t.Errorf("%s status = %d, want 400", query, resp.StatusCode)
 		}

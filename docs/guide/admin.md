@@ -41,6 +41,25 @@ bookmarkable.
 
 ![IP lookup with block controls, GeoIP and ASN data, and recent decisions](/dashboard-lookup.png)
 
+### Find a request from the Angie access log
+
+Copy `request_id` from a protected site's `guardian_json` access log and paste
+it into **Find IP or request ID**. The result shows the action, reason and
+request details. Select the IP for its report, or share the dashboard URL
+with another authenticated operator. IDs in recent decision rows open the
+same lookup.
+
+**Before upgrading Guardian**, replace `angie-guardian.conf` and
+`angie-guardian-location.conf` with the release copies, or merge their changes
+into your local snippets. Update `angie-json-log.conf` if you use `guardian_json`.
+Run `sudo angie -t && sudo systemctl reload angie` on every Angie instance
+that sends traffic to Guardian. Once the old Angie workers have drained,
+upgrade Guardian. This order ensures that Angie overwrites any client-supplied
+request ID before the new daemon starts trusting the header.
+
+Query the replica that handled the request while its row is retained.
+Ordinary allows and Angie-local rejections may have no decision row.
+
 ### Recent decisions
 
 Filter by action or use **Add filter** for an exact host, reason category,

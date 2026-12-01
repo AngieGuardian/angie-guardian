@@ -326,6 +326,7 @@ Query parameters:
 | `ua` | | Match the complete, case-sensitive User-Agent value. An empty value matches decisions with no User-Agent. |
 | `country` | | Match an ISO alpha-2 GeoIP country exactly, case-insensitive on input. Requires a location database; malformed codes return `400`. |
 | `ip` | | Filter to one client IP, matched exactly after canonicalisation (`::ffff:1.2.3.4` matches `1.2.3.4`); a value that is not an IP returns `400`. Used by the dashboard's IP lookup. |
+| `request_id` | | Match one 32-digit hexadecimal request ID, case-insensitively. An invalid or repeated value returns `400`. |
 | `view` | detailed | Set to `compact` to return only `time`, `action`, and `reason` without GeoIP/ASN enrichment. Intended for live chart bucketing; `solve`, `redeem_fail` and `redeem_retry` rows are returned like any other, and the dashboard's charts drop them (an outcome is the consequence of a challenge already plotted). |
 
 Filters compose with AND semantics and are applied to the complete retained ring
@@ -359,6 +360,17 @@ distinguish an empty covered interval from unavailable history.
      "action":"deny","reason":"waf:dotfile-probe"}
   ]
 }
+```
+
+#### Exact request lookup
+
+`GET /admin/decisions?request_id=<id>` accepts one 32-digit hexadecimal
+ID. Full rows include `request_id` when available. An empty result means
+this instance has no matching retained row.
+
+```sh
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://127.0.0.1:8072/admin/decisions?request_id=$REQUEST_ID"
 ```
 
 ### `GET /admin/stats`

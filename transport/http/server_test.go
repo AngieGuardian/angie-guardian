@@ -1236,6 +1236,9 @@ domains:
 			resp.StatusCode, resp.Header.Get("X-Guardian-Action"))
 	}
 
+	if id := normalizedRequestID(resp.Header.Values(hdrRequestID)); id == "" {
+		t.Fatal("shed response missing request ID")
+	}
 	if got := resp.Header.Get("X-Guardian-Reason"); got != "admission:max_inflight" {
 		t.Fatalf("shed reason = %q, want admission:max_inflight", got)
 	}
@@ -1768,5 +1771,23 @@ func TestSafeRedirect(t *testing.T) {
 		if got := safeRedirect(tc.in); got != tc.want {
 			t.Errorf("safeRedirect(%q) = %q, want %q: %s", tc.in, got, tc.want, tc.why)
 		}
+	}
+}
+
+func TestAuthRequestID(t *testing.T) {
+	_, srv := testServerAndHandler(t, benchAuthYAML)
+	const id = "0123456789abcdef0123456789abcdef"
+	seen := map[string]bool{}
+	for _, values := range [][]string{{strings.ToUpper(id)}, nil, {id, id}, {"abc"}, {strings.Repeat("a", 4096)}, {strings.Repeat("z", 32)}} {
+		r := authRequest("/", "plain.test", "198.51.100.7", benchUA, "")
+		r.Header[hdrRequestID] = values
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, r)
+		got := w.Header().Get(hdrRequestID)
+		raw, err := hex.DecodeString(got)
+		if w.Code != 200 || err != nil || len(raw) != 16 || seen[got] || (len(seen) == 0 && got != id) {
+			t.Fatalf("unexpected auth status %d or request ID %q", w.Code, got)
+		}
+		seen[got] = true
 	}
 }

@@ -85,8 +85,12 @@ func dashboardSource(t *testing.T) string {
 // after layout already exists, but a ?ip= navigation does not.
 func TestDashboardDeepLinkWaitsForInitialRender(t *testing.T) {
 	src := dashboardSource(t)
-	linked := strings.Index(src, `const linked = new URLSearchParams(location.search).get("ip");`)
-	deferred := strings.Index(src, `tick().finally(() => { if (linked) openLookup(linked); });`)
+	linked := strings.Index(src, `const params = new URLSearchParams(location.search);
+    const seq = lookupSeq;`)
+	deferred := strings.Index(src, `tick().finally(() => {
+      if (seq !== lookupSeq) return;
+      if (params.has("request_id")) openRequest(params.get("request_id"));
+      else if (params.get("ip")) openLookup(params.get("ip"));`)
 	if linked < 0 || deferred < 0 || deferred < linked {
 		t.Fatal("dashboard deep link must open only after the initial tick settles")
 	}
