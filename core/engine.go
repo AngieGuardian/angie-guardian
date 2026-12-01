@@ -27,6 +27,7 @@ import (
 	"github.com/melroy89/angie-guardian/core/pow"
 	"github.com/melroy89/angie-guardian/core/stateless"
 	"github.com/melroy89/angie-guardian/core/store"
+	"github.com/melroy89/angie-guardian/core/traffic"
 	"github.com/melroy89/angie-guardian/core/waf"
 )
 
@@ -86,6 +87,8 @@ type Engine struct {
 // reload swaps all of them together in one atomic pointer store and a request
 // never sees a new config paired with old caches or vice versa.
 type engineSnapshot struct {
+	observer         *traffic.Observer
+	observed         map[*DomainConfig]observationTargets
 	cfg              *Config
 	rules            *waf.RuleCache
 	models           *anomaly.ModelCache
@@ -249,6 +252,7 @@ func NewEngine(cfg *Config, st store.Store, powMgr *pow.Manager, log *slog.Logge
 			powChallengeStage{},       // 6. challenge unvouched requests (mode "always")
 		},
 	}
+	snap.startObserver(nil)
 	e.snap.Store(snap)
 	e.lastCfg.Store(snap.cfg)
 	return e, nil
@@ -277,6 +281,8 @@ func (e *Engine) Reload(cfg *Config) error {
 	startSnapshot(snap)
 	snap.intel.SetMetrics(e.metrics)
 	snap.models.SetMetrics(e.metrics)
+	old.observer.Stop()
+	snap.startObserver(old.observer)
 	old = e.snap.Swap(snap)
 	e.lastCfg.Store(snap.cfg)
 	// Drop the age gauge of any model artifact this reload removed, or the
@@ -303,6 +309,7 @@ func (e *Engine) Close() {
 	e.lifeMu.Lock()
 	defer e.lifeMu.Unlock()
 	if snap := e.snap.Swap(nil); snap != nil {
+		snap.observer.Stop()
 		snap.release()
 	}
 }
@@ -415,6 +422,9 @@ func (e *Engine) Evaluate(ctx context.Context, req *RequestContext) Decision {
 		d = Decision{Action: ActionRefuse, Reason: reason}
 	}
 	d.PoWExemption = env.powExemption
+	if snap.observer != nil {
+		snap.observe(dcfg, req, env, d.Action == ActionAllow)
+	}
 	e.metrics.EvaluateLatency(time.Since(start).Seconds())
 	e.metrics.Decision(string(d.Action), reasonCategory(d.Reason), dcfg.label)
 	if d.Action != ActionAllow {

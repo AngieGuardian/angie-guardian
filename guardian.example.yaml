@@ -91,6 +91,11 @@ store:
   # password: ""              # or the REDIS_PASSWORD env var
   # db: 0                     # dedicate one logical db per deployment
 
+# Optional observe-only demand monitoring. Select hosts and paths configured below.
+# traffic_pressure:
+#   mode: observe
+#   scopes: [{host: example.com}]
+
 # Fleet-wide attack posture. Off when absent. When aggregate signals (issuance
 # rate with a low solve ratio, store degradation) cross a threshold, Guardian
 # raises PoW difficulty fleet-wide and issues store-free challenges so a flood

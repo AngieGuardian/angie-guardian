@@ -658,6 +658,11 @@ offload manager is not active.
 
 ## Attack mode
 
+### `GET /admin/traffic-observer`
+
+Returns `enabled: false` when disabled. When enabled, returns the replica identity, checkpoint status, scoped observations and recent completed intervals. See [Traffic observer](/guide/traffic-observer) for fields, units and retention.
+
+
 ### `GET /admin/attack`
 
 The current [attack posture](/guide/attack-mode): level, since, reason,

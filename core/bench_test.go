@@ -493,3 +493,46 @@ func BenchmarkRecordEvent(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkTrafficObserverAllow(b *testing.B) {
+	for _, mode := range []string{"disabled", "unmatched", "host", "hostAndRoute"} {
+		b.Run(mode, func(b *testing.B) {
+			yaml := "store: {backend: memory}\ndomains:\n  site.test:\n    paths:\n      /api/: {}\n"
+			if mode != "disabled" {
+				yaml += "traffic_pressure:\n  mode: observe\n  checkpoint_dir: " + b.TempDir() + "\n  scopes:\n    - {host: site.test}\n"
+				if mode == "hostAndRoute" {
+					yaml += "    - {host: site.test, path: /api/}\n"
+				}
+			}
+			file := filepath.Join(b.TempDir(), "guardian.yaml")
+			if err := os.WriteFile(file, []byte(yaml), 0600); err != nil {
+				b.Fatal(err)
+			}
+			cfg, err := LoadConfig(file)
+			if err != nil {
+				b.Fatal(err)
+			}
+			st := store.NewMemory()
+			b.Cleanup(func() { st.Close() })
+			e, err := NewEngine(cfg, st, nil, slog.Default())
+			if err != nil {
+				b.Fatal(err)
+			}
+			b.Cleanup(e.Close)
+			host := "site.test"
+			if mode == "unmatched" {
+				host = "other.test"
+			}
+			b.ReportAllocs()
+			b.ResetTimer()
+			b.RunParallel(func(pb *testing.PB) {
+				for pb.Next() {
+					req := RequestContext{Host: host, URI: "/api/items", Method: "GET", RemoteAddr: "192.0.2.1"}
+					if d := e.Evaluate(context.Background(), &req); d.Action != ActionAllow {
+						b.Fatal(d)
+					}
+				}
+			})
+		})
+	}
+}

@@ -160,6 +160,7 @@ func NewAdminServer(engine *core.Engine, cfg *core.Config, m *metrics.Metrics, t
 	s.mux.HandleFunc("GET /admin/intel/{ip}", s.auth(s.handleIntelLookup))
 	s.mux.HandleFunc("GET /admin/offload", s.auth(s.handleOffload))
 	s.mux.HandleFunc("POST /admin/offload/reconcile", s.auth(s.handleOffloadReconcile))
+	s.mux.HandleFunc("GET /admin/traffic-observer", s.auth(func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, s.engine.TrafficReport()) }))
 	s.mux.HandleFunc("GET /admin/attack", s.auth(s.handleAttack))
 	s.mux.HandleFunc("POST /admin/attack", s.auth(s.handleAttackSet))
 
@@ -652,6 +653,9 @@ func (s *AdminServer) handleStats(w http.ResponseWriter, r *http.Request) {
 			"by_action": byAction,
 			"by_reason": byReason,
 		},
+	}
+	if r := s.engine.TrafficReport(); r.Enabled {
+		out["traffic_observer"] = r
 	}
 	if len(recent) > 0 {
 		out["recent"].(map[string]any)["newest"] = recent[0].Time

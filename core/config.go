@@ -29,6 +29,7 @@ import (
 	"github.com/melroy89/angie-guardian/core/headerexempt"
 	"github.com/melroy89/angie-guardian/core/intel"
 	"github.com/melroy89/angie-guardian/core/stateless"
+	"github.com/melroy89/angie-guardian/core/traffic"
 	"github.com/melroy89/angie-guardian/core/waf"
 	"github.com/melroy89/angie-guardian/internal/duration"
 	"github.com/melroy89/angie-guardian/internal/safefile"
@@ -175,14 +176,15 @@ type Config struct {
 	// isolation (see TrustedProxy) remains the only control that prevents
 	// spoofing. Off by default so probing Guardian directly (dev, tests, curl)
 	// keeps working; healthz and the denied page are never gated.
-	RequireProxied bool                 `yaml:"require_proxied"`
-	Admin          AdminConfig          `yaml:"admin"`
-	Store          StoreConfig          `yaml:"store"`
-	Enforcement    EnforcementConfig    `yaml:"enforcement"`
-	AttackMode     AttackModeConfig     `yaml:"attack_mode"`
-	Argon2Verifier Argon2VerifierConfig `yaml:"argon2_verifier"`
-	GeoIP          GeoIPConfig          `yaml:"geoip"`
-	Reputation     ReputationFeeds      `yaml:"reputation"`
+	RequireProxied  bool                 `yaml:"require_proxied"`
+	Admin           AdminConfig          `yaml:"admin"`
+	Store           StoreConfig          `yaml:"store"`
+	Enforcement     EnforcementConfig    `yaml:"enforcement"`
+	TrafficPressure traffic.Config       `yaml:"traffic_pressure"`
+	AttackMode      AttackModeConfig     `yaml:"attack_mode"`
+	Argon2Verifier  Argon2VerifierConfig `yaml:"argon2_verifier"`
+	GeoIP           GeoIPConfig          `yaml:"geoip"`
+	Reputation      ReputationFeeds      `yaml:"reputation"`
 	// DefaultsNode is the raw defaults: mapping. It is captured as a node, not
 	// decoded straight into a DomainConfig, so its paths: key can be split off
 	// before the struct decode exactly like a domain's (see splitPathsNode):
@@ -1620,6 +1622,9 @@ func (c *Config) finalize() error {
 		return err
 	}
 	if err := c.validateAttackDifficultyCap(); err != nil {
+		return err
+	}
+	if err := c.validateTrafficPressure(); err != nil {
 		return err
 	}
 	return c.compileChallengePages()

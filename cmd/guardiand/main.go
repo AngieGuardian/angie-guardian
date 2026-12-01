@@ -33,6 +33,7 @@ import (
 	"github.com/melroy89/angie-guardian/core/metrics"
 	"github.com/melroy89/angie-guardian/core/pow"
 	"github.com/melroy89/angie-guardian/core/store"
+	"github.com/melroy89/angie-guardian/core/traffic"
 	httptransport "github.com/melroy89/angie-guardian/transport/http"
 )
 
@@ -311,6 +312,7 @@ func run(configPath, profileDir string) error {
 		return err
 	}
 	engine.SetMetrics(m)
+	m.Registry().MustRegister(traffic.Collector(engine.TrafficReport))
 	defer engine.Close()
 
 	// Enforcement offload: the in-process block mirror (always on) and the
