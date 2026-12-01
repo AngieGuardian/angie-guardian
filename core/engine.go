@@ -562,8 +562,7 @@ func (e *Engine) recordEvents(ctx context.Context, ip string, dcfg *DomainConfig
 		var blocked bool
 		switch ev.Type {
 		case EventInstantBlock:
-			err = e.board.Block(ctx, ip, ev.Detail, ib.BlockTTL.Std(), ib.MaxBlockTTL.Std())
-			blocked = err == nil
+			blocked, err = e.board.placeBlock(ctx, ip, ev.Detail, ib.BlockTTL.Std(), ib.MaxBlockTTL.Std())
 		default:
 			// A zero rate is an explicit "off" for this event type; skip it
 			// before the attack factor's max(1, …) could resurrect it.

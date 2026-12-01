@@ -214,9 +214,8 @@ func (behaviourBlockStage) Evaluate(ctx context.Context, req *RequestContext, en
 	if blocked {
 		// Only reached once the IP is already blocked, so the owner token this
 		// strips costs the allow path nothing.
-		why := store.BlockReason(reason)
+		why := env.enforcer.LearnStored(req.RemoteAddr, reason)
 		env.metrics.BlockLookup("store", "hit")
-		env.enforcer.Learn(req.RemoteAddr, why)
 		return &Decision{
 			Action: ActionDeny,
 			Reason: "behaviour_block:" + why,

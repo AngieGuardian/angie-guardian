@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/melroy89/angie-guardian/core/enforce"
+	"github.com/melroy89/angie-guardian/core/metrics"
 	"github.com/melroy89/angie-guardian/core/pow"
 	"github.com/melroy89/angie-guardian/core/store"
 )
@@ -1161,5 +1162,94 @@ func TestEscalationHostsCapped(t *testing.T) {
 	}
 	if len(hosts) != maxEscalationResetHosts {
 		t.Fatalf("cleared %d hosts, want the cap of %d", len(hosts), maxEscalationResetHosts)
+	}
+}
+
+// Pause after the store has counted the event, before RecordEvent can act on it.
+type afterEventStore struct {
+	store.Store
+	after func()
+}
+
+func (s afterEventStore) CommitEvent(ctx context.Context, event store.EventCommit) (store.EventCommitResult, error) {
+	out, err := s.Store.CommitEvent(ctx, event)
+	s.after()
+	return out, err
+}
+
+func TestThresholdDecisionKeepsItsUnblockGeneration(t *testing.T) {
+	e := unblockEngine(t)
+	ctx := t.Context()
+	const ip = "198.51.100.57"
+	e.board.now = func() time.Time { return time.Unix(100, 0) }
+	record := func() { e.ReportEvent(ctx, "x.test", ip, EventPoWFail, "") }
+	record()
+	record()
+	e.board.store = afterEventStore{e.store, sync.OnceFunc(func() {
+		if _, err := e.UnblockIP(ctx, ip, true); err != nil {
+			t.Fatal(err)
+		}
+		releaseUnblockGuard(t, e, ip)
+	})}
+	record()
+	if blockedNow(t, e, ip) {
+		t.Fatal("event from before the unblock placed a block")
+	}
+	if _, found, err := e.store.Get(ctx, blockCountKey(ip)); err != nil || found {
+		t.Fatalf("offense after unblock: found=%v err=%v", found, err)
+	}
+	for i := 1; i <= 3; i++ {
+		record()
+		if got := blockedNow(t, e, ip); got != (i == 3) {
+			t.Fatalf("blocked after %d fresh events = %v", i, got)
+		}
+	}
+}
+
+type refusedBlockStore struct {
+	store.Store
+	err error
+}
+
+func (s refusedBlockStore) CommitBlock(context.Context, store.BlockCommit) (store.BlockCommitResult, error) {
+	return store.BlockCommitResult{Refusal: store.BlockRefusalGeneration}, s.err
+}
+
+func TestBlockMetricCountsOnlyCommittedPlacements(t *testing.T) {
+	for _, event := range []string{EventInstantBlock, EventPoWFail} {
+		t.Run(event, func(t *testing.T) {
+			e := unblockEngine(t)
+			e.board.now = func() time.Time { return time.Unix(100, 0) }
+			m := metrics.New("memory")
+			e.SetMetrics(m)
+			for i, backend := range []store.Store{e.store, refusedBlockStore{Store: e.store}, refusedBlockStore{e.store, errors.New("commit failed")}} {
+				e.board.store = backend
+				ip := "198.51.100." + strconv.Itoa(i+1)
+				attempts := 1
+				if event == EventPoWFail {
+					attempts = 3
+				}
+				for range attempts {
+					e.ReportEvent(t.Context(), "x.test", ip, event, "test")
+				}
+				families, err := m.Registry().Gather()
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got float64
+				for _, family := range families {
+					if family.GetName() == "guardian_blocks_placed_total" {
+						for _, sample := range family.GetMetric() {
+							if metricLabels(sample)["reason"] == event {
+								got += sample.GetCounter().GetValue()
+							}
+						}
+					}
+				}
+				if got != 1 {
+					t.Fatalf("after commit outcome %d: placements = %v, want 1", i, got)
+				}
+			}
+		})
 	}
 }

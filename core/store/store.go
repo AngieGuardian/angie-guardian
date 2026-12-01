@@ -13,6 +13,7 @@ import (
 	"errors"
 	"math/rand/v2"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -213,7 +214,7 @@ type LimitedScanner interface {
 // and event names), so a value written before this existed, or by an operator
 // poking the store, reads back as a reason with no owner and cannot be claimed
 // by anyone.
-const blockValueSep = 0
+const blockValueSep = '\x00'
 
 // BlockValue is what goes under a block:<ip> key: the reason an operator
 // reads, plus a token identifying this one write.
@@ -239,6 +240,13 @@ func BlockReason(v []byte) string {
 		return string(v[:i])
 	}
 	return string(v)
+}
+
+// SplitBlockValue returns the display reason and the per-write owner. Legacy
+// values contain only a reason and have an empty owner.
+func SplitBlockValue(v string) (reason, owner string) {
+	reason, owner, _ = strings.Cut(v, string(blockValueSep))
+	return reason, owner
 }
 
 // Degenerate block bounds are normalized rather than obeyed: a zero or

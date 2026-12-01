@@ -278,7 +278,7 @@ func (s *Scoreboard) RecordEvent(ctx context.Context, ip, evtype string, limit i
 	if !result.Committed || result.Value < int64(limit) {
 		return false, nil
 	}
-	return true, s.Block(ctx, ip, "threshold:"+evtype, blockTTL, maxBlockTTL)
+	return s.blockForGeneration(ctx, ip, generation, "threshold:"+evtype, blockTTL, maxBlockTTL)
 }
 
 // hardMaxBlockTTL caps a block TTL when the config leaves maxBlockTTL
@@ -297,15 +297,25 @@ const hardMaxBlockTTL = 30 * 24 * time.Hour // 30 days
 // offense or block can land after an unblock that already reset it, and no
 // writer can publish side effects for a block another writer has superseded.
 func (s *Scoreboard) Block(ctx context.Context, ip, reason string, ttl, maxBlockTTL time.Duration) error {
+	_, err := s.placeBlock(ctx, ip, reason, ttl, maxBlockTTL)
+	return err
+}
+
+func (s *Scoreboard) placeBlock(ctx context.Context, ip, reason string, ttl, maxBlockTTL time.Duration) (bool, error) {
 	ip = canonIP(ip) // one backoff counter per client, whatever textual form arrived
 	admitted, err := s.unblockToken(ctx, ip)
 	if err != nil {
-		return err
+		return false, err
 	}
+	return s.blockForGeneration(ctx, ip, admitted, reason, ttl, maxBlockTTL)
+}
+
+// blockForGeneration commits against the generation that admitted the decision.
+func (s *Scoreboard) blockForGeneration(ctx context.Context, ip, admitted, reason string, ttl, maxBlockTTL time.Duration) (bool, error) {
 	key := BlockKey(ip)
 	prev, found, err := s.store.Get(ctx, key)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !found {
 		prev = nil // CAS spells "must still be absent" as a nil old value
@@ -337,7 +347,7 @@ func (s *Scoreboard) Block(ctx context.Context, ip, reason string, ttl, maxBlock
 		GuardValue:    guard,
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !committed.Committed {
 		// Which comparison refused is the whole answer to "why was this IP not
@@ -355,12 +365,12 @@ func (s *Scoreboard) Block(ctx context.Context, ip, reason string, ttl, maxBlock
 		default:
 			s.log.Info("not blocking ip", "ip", ip, "reason", reason, "refusal", committed.Refusal)
 		}
-		return nil
+		return false, nil
 	}
 	s.log.Info("blocking ip", "ip", ip, "reason", reason,
 		"ttl", committed.TTL, "offenses", committed.Offenses)
 	s.notifyOwnedEnforcer(ctx, ip, reason, committed.TTL, key, mine)
-	return nil
+	return true, nil
 }
 
 // Unblock lifts an active block (admin action). It clears nothing else: the

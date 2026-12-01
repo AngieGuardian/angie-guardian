@@ -249,13 +249,13 @@ func (m *Manager) notifyLocked(ev BlockEvent) {
 	ev.IP = ev.IP.Unmap()
 	now := m.now()
 	if ev.Remove {
-		m.mir.remove(ev.IP, now.UnixNano())
+		m.mir.remove(ev.IP)
 	} else {
 		var exp int64
 		if ev.TTL > 0 {
 			exp = now.Add(ev.TTL).UnixNano()
 		}
-		if !m.mir.set(ev.IP, entry{reason: ev.Reason, expiresAt: exp, insertedAt: now.UnixNano()}) {
+		if !m.mir.set(ev.IP, entry{reason: ev.Reason, expiresAt: exp}, now.UnixNano()) {
 			m.markMirrorIncomplete()
 			m.metrics.OffloadOp("mirror", "add", "dropped")
 			m.log.Warn("block mirror full, entry falls back to store enforcement", "ip", ev.IP.String())
@@ -280,6 +280,18 @@ func (m *Manager) notifyLocked(ev BlockEvent) {
 // provisional (two reconcile intervals); the next scan installs the real
 // expiry, and an unblock on another replica is picked up within one interval.
 func (m *Manager) Learn(ip, reason string) {
+	m.learn(ip, reason, "")
+}
+
+// LearnStored caches a read-through result with its per-write identity and
+// returns the operator-facing reason, including when the mirror is disabled.
+func (m *Manager) LearnStored(ip string, value []byte) string {
+	reason, owner := store.SplitBlockValue(string(value))
+	m.learn(ip, reason, owner)
+	return reason
+}
+
+func (m *Manager) learn(ip, reason, owner string) {
 	if m == nil {
 		return
 	}
@@ -289,10 +301,11 @@ func (m *Manager) Learn(ip, reason string) {
 	}
 	now := m.now()
 	if !m.mir.set(a.Unmap(), entry{
-		reason:     reason,
-		expiresAt:  now.Add(2 * m.cfg.ReconcileInterval).UnixNano(),
-		insertedAt: now.UnixNano(),
-	}) {
+		reason:      reason,
+		owner:       owner,
+		provisional: true,
+		expiresAt:   now.Add(2 * m.cfg.ReconcileInterval).UnixNano(),
+	}, now.UnixNano()) {
 		m.markMirrorIncomplete()
 	}
 }
@@ -350,6 +363,7 @@ func (m *Manager) runReconcile(ctx context.Context) {
 }
 
 func (m *Manager) reconcileOnce(ctx context.Context) {
+	scan := m.mir.sequence.Load()
 	scanStart := m.now()
 	scanGeneration := m.mirrorState.Load() >> 1
 	sinkScanGeneration := m.sinkGeneration.Load()
@@ -393,10 +407,11 @@ func (m *Manager) reconcileOnce(ctx context.Context) {
 		if !kv.ExpiresAt.IsZero() {
 			exp = kv.ExpiresAt.UnixNano()
 		}
-		active[a] = entry{reason: store.BlockReason(kv.Value), expiresAt: exp, insertedAt: scanStart.UnixNano()}
-		list = append(list, ActiveBlock{Addr: a, Reason: store.BlockReason(kv.Value), ExpiresAt: kv.ExpiresAt})
+		reason, owner := store.SplitBlockValue(string(kv.Value))
+		active[a] = entry{reason: reason, owner: owner, expiresAt: exp}
+		list = append(list, ActiveBlock{Addr: a, Reason: reason, ExpiresAt: kv.ExpiresAt})
 	}
-	m.publishMirrorReconcile(scanGeneration, m.mir.reconcile(active, scanStart.UnixNano(), scannedAll))
+	m.publishMirrorReconcile(scanGeneration, m.mir.reconcile(active, scan, scannedAll, m.now().UnixNano()))
 	m.seeded.Store(true)
 	m.lastReconcile.Store(scanStart.UnixNano())
 	m.metrics.OffloadReconcile(true)

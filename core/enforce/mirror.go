@@ -8,19 +8,30 @@ import (
 	"net/netip"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 const shardCount = 32
 
 type entry struct {
-	reason     string
-	expiresAt  int64 // unix nanos; 0 = no expiry
-	insertedAt int64 // unix nanos; lets reconcile spare entries newer than its scan
+	reason      string
+	owner       string // store write identity for learned and scanned blocks
+	provisional bool
+	expiresAt   int64  // unix nanos; 0 = no expiry
+	version     uint64 // sequence of the local write, zero for entries installed by a scan
+}
+
+func (e entry) sameStoredBlock(other entry) bool {
+	return e.reason == other.reason && e.owner == other.owner
 }
 
 type shard struct {
-	mu sync.RWMutex
-	m  map[netip.Addr]entry
+	mu      sync.RWMutex
+	m       map[netip.Addr]entry
+	removed map[netip.Addr]uint64
+	// Scans older than this sequence cannot safely merge after history was lost.
+	discardedThrough uint64
+	nextSweep        int64
 }
 
 // mirror is the bounded, sharded in-process view of the active block set.
@@ -32,24 +43,16 @@ type mirror struct {
 	maxPerShard int
 	dropped     atomic.Uint64
 
-	// tombs records recent removals (addr -> removedAt unix nanos) so a
-	// reconcile whose store scan predates a removal cannot resurrect the block
-	// from its stale snapshot. Sinks get the same protection from the
-	// generation + runner mutex; the mirror upsert path needs its own.
-	tombMu sync.Mutex
-	tombs  map[netip.Addr]int64
+	sequence atomic.Uint64
 }
 
-// maxTombstones bounds the removal log between reconciles (a reconcile prunes
-// everything older than its scan). Past the cap the oldest entries go first:
-// losing one only re-opens the pre-existing one-interval resurrection window
-// for that address.
-const maxTombstones = 4096
+const removalsPerShard = 4096 / shardCount
 
 func newMirror(maxEntries int) *mirror {
-	mr := &mirror{maxPerShard: max(maxEntries/shardCount, 1), tombs: make(map[netip.Addr]int64)}
+	mr := &mirror{maxPerShard: max(maxEntries/shardCount, 1)}
 	for i := range mr.shards {
 		mr.shards[i].m = make(map[netip.Addr]entry)
+		mr.shards[i].removed = make(map[netip.Addr]uint64)
 	}
 	return mr
 }
@@ -78,18 +81,40 @@ func (mr *mirror) get(a netip.Addr, now int64) (string, bool) {
 	return e.reason, true
 }
 
-// set inserts or updates an entry. A full shard first sheds its expired
-// entries; if still full the insert is dropped (returns false) and that IP
-// keeps enforcing through the store path instead, so capacity pressure can
-// only ever cost the optimization, not the block.
-func (mr *mirror) set(a netip.Addr, e entry) bool {
+// set records a local write. A full shard sweeps expired entries at most
+// once per second; a failed admission keeps the IP on the store path.
+func (mr *mirror) set(a netip.Addr, e entry, now int64) bool {
 	s := &mr.shards[shardOf(a)]
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// Between the lookup miss and the store reply, a scan or local commit
+	// may have installed a live block. Keep its known expiry. A delayed
+	// observation of the exact same tagged write cannot revive it either.
+	if e.provisional {
+		if current, ok := s.m[a]; ok && !current.provisional {
+			if current.expiresAt == 0 || current.expiresAt > now || (e.owner != "" && current.sameStoredBlock(e)) {
+				return true
+			}
+		}
+	}
+	e.version = mr.sequence.Add(1)
+	if !mr.setLocked(s, a, e, now) {
+		// The store has a newer block that this shard could not retain.
+		s.discardedThrough = e.version
+		return false
+	}
+	return true
+}
+
+func (mr *mirror) setLocked(s *shard, a netip.Addr, e entry, now int64) bool {
 	if _, exists := s.m[a]; !exists && len(s.m) >= mr.maxPerShard {
-		for k, old := range s.m {
-			if old.expiresAt != 0 && old.expiresAt <= e.insertedAt {
-				delete(s.m, k)
+		if now >= s.nextSweep {
+			s.nextSweep = now + int64(time.Second)
+			for k, old := range s.m {
+				if old.expiresAt != 0 && old.expiresAt <= now {
+					s.discardedThrough = max(s.discardedThrough, old.version)
+					delete(s.m, k)
+				}
 			}
 		}
 		if len(s.m) >= mr.maxPerShard {
@@ -101,81 +126,63 @@ func (mr *mirror) set(a netip.Addr, e entry) bool {
 	return true
 }
 
-func (mr *mirror) remove(a netip.Addr, now int64) {
+func (mr *mirror) remove(a netip.Addr) {
 	s := &mr.shards[shardOf(a)]
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	delete(s.m, a)
-	s.mu.Unlock()
-
-	mr.tombMu.Lock()
-	if len(mr.tombs) >= maxTombstones {
-		oldestAddr, oldest := a, now
-		for k, t := range mr.tombs {
-			if t < oldest {
-				oldestAddr, oldest = k, t
-			}
-		}
-		delete(mr.tombs, oldestAddr)
+	version := mr.sequence.Add(1)
+	if _, exists := s.removed[a]; !exists && len(s.removed) >= removalsPerShard {
+		clear(s.removed)
+		s.discardedThrough = version
 	}
-	mr.tombs[a] = now
-	mr.tombMu.Unlock()
+	s.removed[a] = version
 }
 
-// removedSince reports whether a was removed at or after scanStart, pruning
-// tombstones too old to matter for this or any later scan.
-func (mr *mirror) removedSince(a netip.Addr, scanStart int64) bool {
-	mr.tombMu.Lock()
-	defer mr.tombMu.Unlock()
-	t, ok := mr.tombs[a]
-	if ok && t < scanStart {
-		delete(mr.tombs, a)
-		return false
-	}
-	return ok
-}
-
-// pruneTombstones drops removals older than scanStart: every future scan
-// starts later, so they can never veto an upsert again.
-func (mr *mirror) pruneTombstones(scanStart int64) {
-	mr.tombMu.Lock()
-	for k, t := range mr.tombs {
-		if t < scanStart {
-			delete(mr.tombs, k)
-		}
-	}
-	mr.tombMu.Unlock()
-}
-
-// reconcile converges the mirror on the scanned authoritative set: every
-// scanned entry is upserted with its real expiry, and entries absent from the
-// scan are removed unless they were written through after the scan started
-// (those are newer truth than the scan). Symmetrically, an entry removed at or
-// after the scan started is newer truth than the snapshot and is not
-// re-inserted; without that, an admin unblock landing mid-reconcile would be
-// silently undone until the next scan.
-func (mr *mirror) reconcile(active map[netip.Addr]entry, scanStart int64, scannedAll bool) bool {
-	if scannedAll {
-		for i := range mr.shards {
-			s := &mr.shards[i]
-			s.mu.Lock()
-			for k, e := range s.m {
-				if _, ok := active[k]; !ok && e.insertedAt < scanStart {
-					delete(s.m, k)
-				}
-			}
-			s.mu.Unlock()
-		}
-	}
+// reconcile compares and applies each scanned value under its shard lock.
+// Only a complete scan can remove missing entries. A scan that predates
+// discarded history cannot add missing entries or establish authority.
+func (mr *mirror) reconcile(active map[netip.Addr]entry, scan uint64, scannedAll bool, now int64) bool {
 	complete := scannedAll
-	for k, e := range active {
-		if mr.removedSince(k, scanStart) {
-			continue
+	for i := range mr.shards {
+		s := &mr.shards[i]
+		s.mu.Lock()
+		for a, version := range s.removed {
+			if version <= scan {
+				delete(s.removed, a)
+			}
 		}
-		if !mr.set(k, e) {
+		if s.discardedThrough > scan {
 			complete = false
 		}
+		if scannedAll {
+			for a, e := range s.m {
+				if _, exists := active[a]; !exists && e.version <= scan {
+					delete(s.m, a)
+				}
+			}
+		}
+		s.mu.Unlock()
 	}
-	mr.pruneTombstones(scanStart)
+	for a, e := range active {
+		s := &mr.shards[shardOf(a)]
+		s.mu.Lock()
+		resident, present := s.m[a]
+		// A store read during this scan knows the reason and owner, but uses
+		// a provisional expiry. The same stored block has an exact expiry
+		// in the scan. Separate writes can share a reason.
+		sameObservation := resident.provisional && resident.owner != "" && resident.sameStoredBlock(e)
+		// Lost history may hide a removal of a missing address. A resident
+		// still has its own version, so unrelated drops cannot delay its expiry.
+		if !present && s.discardedThrough > scan {
+			complete = false
+		} else if s.removed[a] <= scan && (resident.version <= scan || sameObservation) {
+			if !mr.setLocked(s, a, e, now) || s.discardedThrough > scan {
+				complete = false
+			}
+		}
+		s.mu.Unlock()
+	}
 	return complete
 }
 
