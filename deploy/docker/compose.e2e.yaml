@@ -17,14 +17,16 @@ services:
     # the public feed. No HTTPS publisher runs on the container loopback.
     extra_hosts:
       - "duckduckgo.com=127.0.0.1"
+      - "openai.com=127.0.0.1"
     environment:
-      NO_PROXY: duckduckgo.com
+      NO_PROXY: duckduckgo.com,openai.com
     volumes:
       - ${GUARDIAN_CONFIG:-./guardian.e2e.yaml}:/etc/guardian/guardian.yaml:ro
       - ./rules-common.yaml:/etc/guardian/rules.d/common.yaml:ro
       - ./rules-api.yaml:/etc/guardian/rules.d/api.yaml:ro
       - ./rules-exemption.yaml:/etc/guardian/rules.d/exemption.yaml:ro
       - ${GUARDIAN_E2E_CRAWLER_CACHE:-/dev/null}:/etc/guardian/e2e-crawlers/duckduckbot-crawler-99782a78741485ff.json:ro
+      - ${GUARDIAN_E2E_CRAWLER_CACHE:-/dev/null}:/etc/guardian/e2e-crawlers/oai-searchbot-crawler-60aea9ce7694f0e0.json:ro
       - guardian-e2e-data:/var/lib/guardian
       - guardian-e2e-keys:/etc/guardian/keys
     expose:

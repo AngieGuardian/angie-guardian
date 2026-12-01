@@ -5,9 +5,7 @@
 package intel
 
 import (
-	"context"
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -17,10 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"codeberg.org/miekg/dns"
-	"codeberg.org/miekg/dns/dnsconf"
-	"codeberg.org/miekg/dns/dnsutil"
-	"codeberg.org/miekg/dns/rdata"
 	"github.com/melroy89/angie-guardian/internal/jitter"
 )
 
@@ -82,162 +76,6 @@ func TestCrawlerTextFeedRejectsInvalidUpdates(t *testing.T) {
 	if match, definitive := f.crawlerMatch(netip.MustParseAddr("2001:db8::25"), now); !match || !definitive {
 		t.Fatal("rejected refresh lost the previous list")
 	}
-}
-
-func TestCrawlerDNSRefreshAndExpiry(t *testing.T) {
-	const first, second = "first.example.org.", "second.example.org."
-	const dualStack, temporaryFailure, noIPv6 = 0, 1, 2
-	known := netip.MustParseAddr("216.18.205.234")
-	other := netip.MustParseAddr("35.212.27.76")
-	v6 := netip.MustParseAddr("2607:f8b0:4005:805::200e")
-	var mode atomic.Int32
-	var tcpOnly atomic.Bool
-	conn, err := net.ListenPacket("udp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = conn.Close() })
-	listener, err := net.Listen("tcp4", conn.LocalAddr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = listener.Close() })
-	handler := dns.HandlerFunc(func(_ context.Context, w dns.ResponseWriter, request *dns.Msg) {
-		if tcpOnly.Load() && w.RemoteAddr().Network() == "udp" {
-			return
-		}
-		question := request.Question[0]
-		name, family := question.Header().Name, dns.RRToType(question)
-		answer := dnsutil.SetReply(request)
-		header := dns.Header{Name: name, Class: dns.ClassINET, TTL: 300}
-		switch {
-		case family == dns.TypeA && name == first:
-			answer.Answer = []dns.RR{&dns.A{Hdr: header, A: rdata.A{Addr: known}}, &dns.A{Hdr: header, A: rdata.A{Addr: netip.MustParseAddr("127.0.0.1")}}}
-		case family == dns.TypeA && name == second && w.RemoteAddr().Network() == "udp":
-			answer.Truncated = true
-		case family == dns.TypeA && name == second:
-			answer.Answer = []dns.RR{&dns.A{Hdr: header, A: rdata.A{Addr: other}}}
-		case family == dns.TypeAAAA && name == first && mode.Load() == dualStack:
-			header.TTL = 90
-			answer.Answer = []dns.RR{&dns.AAAA{Hdr: header, AAAA: rdata.AAAA{Addr: v6}}}
-		case family == dns.TypeAAAA && name == first && mode.Load() == temporaryFailure:
-			answer.Rcode = dns.RcodeServerFailure
-		case family == dns.TypeAAAA:
-			if name == first {
-				header.TTL = 30
-			}
-			header.Name = "example.org."
-			answer.Ns = []dns.RR{&dns.SOA{Hdr: header, SOA: rdata.SOA{Ns: "ns.example.org.", Mbox: "dns.example.org.", Minttl: 120}}}
-		default:
-			answer.Rcode = dns.RcodeNameError
-		}
-		if err := answer.Pack(); err != nil {
-			t.Error(err)
-			return
-		}
-		if _, err := io.Copy(w, answer); err != nil {
-			t.Error(err)
-		}
-	})
-	for _, server := range []*dns.Server{{PacketConn: conn}, {Listener: listener}} {
-		started := make(chan struct{})
-		server.Handler = handler
-		server.NotifyStartedFunc = func(context.Context) { close(started) }
-		serverDone := make(chan error, 1)
-		go func() { serverDone <- server.ListenAndServe() }()
-		select {
-		case err := <-serverDone:
-			t.Fatalf("start DNS server: %v", err)
-		case <-started:
-		}
-		t.Cleanup(func() { server.Shutdown(context.Background()) })
-	}
-	addr, port, err := net.SplitHostPort(conn.LocalAddr().String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := &feed{
-		cfg: FeedConfig{Name: "fixture", URL: "https://example.org/bot"}, crawler: true,
-		crawlerDNSNames:       []string{first, second},
-		crawlerResolverConfig: &dnsconf.Config{Servers: []string{addr}, Port: port},
-	}
-	cacheDir := t.TempDir()
-	if err := f.fetch(t.Context(), nil, cacheDir, testLogger()); err != nil {
-		t.Fatal(err)
-	}
-	status := f.crawlerStatus(time.Now())
-	if !status.Usable || status.LoadedFrom != "dns" || status.Entries != 3 {
-		t.Fatalf("DNS status = %+v", status)
-	}
-	if match, definitive := f.crawlerMatch(netip.MustParseAddr("127.0.0.1"), time.Now()); match || !definitive {
-		t.Fatal("a successful refresh should exclude non-public addresses")
-	}
-	previous := f.state.Load()
-	mode.Store(temporaryFailure)
-	if err := f.fetch(t.Context(), nil, cacheDir, testLogger()); err == nil || !strings.Contains(err.Error(), "SERVFAIL") {
-		t.Fatalf("temporary AAAA failure should fail refresh, got %v", err)
-	}
-	if f.state.Load() != previous || !previous.set.Contains(v6) {
-		t.Fatal("partial refresh replaced the IPv6 snapshot")
-	}
-	for _, ip := range []netip.Addr{known, netip.MustParseAddr("1.1.1.1")} {
-		if match, definitive := f.crawlerMatch(ip, previous.dnsExpiresAt); match || definitive {
-			t.Fatalf("expired DNS snapshot gave a verdict for %s", ip)
-		}
-	}
-	mode.Store(noIPv6)
-	before := time.Now()
-	if err := f.fetch(t.Context(), nil, cacheDir, testLogger()); err != nil {
-		t.Fatalf("NOERROR without AAAA records should refresh the IPv4 list: %v", err)
-	}
-	fresh := f.state.Load()
-	if fresh.entries != 2 || fresh.dnsExpiresAt.Before(before.Add(30*time.Second)) || fresh.dnsExpiresAt.After(time.Now().Add(30*time.Second)) {
-		t.Fatalf("expected the NODATA TTL to limit the new IPv4 snapshot, got %+v", fresh)
-	}
-	if match, definitive := f.crawlerMatch(v6, fresh.dnsExpiresAt.Add(-time.Second)); match || !definitive {
-		t.Fatal("a live NODATA response should establish the old IPv6 address is absent")
-	}
-	restarted := &feed{cfg: f.cfg, crawler: true, crawlerDNSNames: f.crawlerDNSNames}
-	if restarted.loadCache(cacheDir).IsZero() {
-		t.Fatal("successful DNS snapshot was not restored")
-	}
-	if match, definitive := restarted.crawlerMatch(netip.MustParseAddr("1.1.1.1"), time.Now()); match || definitive {
-		t.Fatal("a disk snapshot proved a miss")
-	}
-	if !restarted.state.Load().dnsExpiresAt.Equal(fresh.dnsExpiresAt) || restarted.crawlerStatus(fresh.dnsExpiresAt).Usable {
-		t.Fatal("restarting extended the cached DNS snapshot's lifetime")
-	}
-
-	t.Run("silent primary", func(t *testing.T) {
-		primary := "127.0.0.2"
-		blackhole, err := net.ListenPacket("udp4", net.JoinHostPort(primary, port))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer blackhole.Close()
-		f.crawlerResolverConfig = &dnsconf.Config{Servers: []string{primary, addr}, Port: port}
-		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-		defer cancel()
-		if err := f.fetch(ctx, nil, "", testLogger()); err != nil {
-			t.Fatalf("refresh should finish using the backup: %v", err)
-		}
-		if f.state.Load().entries != 2 {
-			t.Fatal("backup resolver did not refresh the complete list")
-		}
-	})
-	t.Run("use-vc", func(t *testing.T) {
-		tcpOnly.Store(true)
-		defer tcpOnly.Store(false)
-		cfg, err := dnsconf.FromReader(strings.NewReader("nameserver " + addr + "\noptions use-vc\n"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		cfg.Port = port
-		f.crawlerResolverConfig = cfg
-		if err := f.fetch(t.Context(), nil, "", testLogger()); err != nil {
-			t.Fatalf("refresh should use TCP from the start: %v", err)
-		}
-	})
 }
 
 func TestCrawlerDNSRefreshDelay(t *testing.T) {

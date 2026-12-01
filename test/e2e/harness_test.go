@@ -110,7 +110,7 @@ func runSuite(m *testing.M) int {
 		return 1
 	}
 	tlsRoots = roots
-	crawlerCache := filepath.Join(tlsDir, "duckduckbot.json")
+	crawlerCache := filepath.Join(tlsDir, "crawler-prefixes.json")
 	if err := os.WriteFile(crawlerCache, []byte(`{"prefixes":[{"ipv4Prefix":"192.0.2.25/32"}]}`), 0o644); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: write crawler cache fixture:", err)
 		return 1

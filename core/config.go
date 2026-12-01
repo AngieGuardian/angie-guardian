@@ -795,6 +795,40 @@ var botPresets = map[string]struct {
 	"lumar": {uas: []string{"lumar.io/spdr/", "deepcrawl.com/bot"}, source: intel.CrawlerSource{
 		URL: "https://www.lumar.io/spdr/", Format: intel.CrawlerLumarJSON,
 	}},
+	"oai-searchbot": {uas: []string{"OAI-SearchBot/"}, source: intel.CrawlerSource{
+		URL: "https://openai.com/searchbot.json",
+	}},
+	"perplexitybot": {uas: []string{"PerplexityBot/"}, source: intel.CrawlerSource{
+		URL: "https://www.perplexity.ai/perplexitybot.json",
+	}},
+	"duckassistbot": {uas: []string{"DuckAssistBot/"}, source: intel.CrawlerSource{
+		URL: "https://duckduckgo.com/duckassistbot.json",
+	}},
+	"claude-searchbot": {uas: []string{"Claude-SearchBot"}, source: intel.CrawlerSource{
+		URL: "https://claude.com/crawling/bots.json",
+	}},
+	"mistralai-index": {uas: []string{"MistralAI-Index/"}, source: intel.CrawlerSource{
+		URL: "https://mistral.ai/mistralai-index-ips.json",
+	}},
+	"discordbot": {uas: []string{"Discordbot/"}, source: intel.CrawlerSource{
+		URL: "https://cdn.discordapp.com/ipranges/discord.txt", Format: intel.CrawlerPlainText,
+	}},
+	"pinterestbot": {uas: []string{"Pinterestbot/", "Pinterest/0.2"}, domains: []string{"pinterest.com", "pinterestcrawler.com"}},
+	"chatgpt-user": {uas: []string{"ChatGPT-User/"}, source: intel.CrawlerSource{
+		URL: "https://openai.com/chatgpt-user.json",
+	}},
+	"claude-user": {uas: []string{"Claude-User"}, source: intel.CrawlerSource{
+		URL: "https://claude.com/crawling/bots.json",
+	}},
+	"perplexity-user": {uas: []string{"Perplexity-User/"}, source: intel.CrawlerSource{
+		URL: "https://www.perplexity.ai/perplexity-user.json",
+	}},
+	"mistralai-user": {uas: []string{"MistralAI-User/"}, source: intel.CrawlerSource{
+		URL: "https://mistral.ai/mistralai-user-ips.json",
+	}},
+	"amzn-user": {uas: []string{"Amzn-User/"}, source: intel.CrawlerSource{
+		URL: "https://developer.amazon.com/amazonbot/live-ip-addresses/", Format: intel.CrawlerAmazonHTML,
+	}},
 }
 
 // compile expands presets, validates and precomputes lowercase needles.

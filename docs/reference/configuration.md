@@ -594,7 +594,10 @@ Built-in presets (need only `name`): `googlebot`, `google-special`,
 `bingbot`, `applebot`, `yandexbot`, `baiduspider`, `duckduckbot`,
 `qwantbot`, `mojeekbot`, `kagibot`, `marginalia`, `yahoo-slurp`, `sogou`,
 `yeti`, `seznambot`, `googleother`, `amzn-searchbot`, `amazonbot`,
-`arquivo-pt`, `ccbot`, `wikimedia-citoid`, `barkrowler`, `ahrefsbot`, and `lumar`.
+`arquivo-pt`, `ccbot`, `wikimedia-citoid`, `barkrowler`, `ahrefsbot`, `lumar`,
+`oai-searchbot`, `perplexitybot`, `duckassistbot`, `claude-searchbot`,
+`mistralai-index`, `discordbot`, `pinterestbot`, `chatgpt-user`,
+`claude-user`, `perplexity-user`, `mistralai-user`, `amzn-user`.
 
 The three DNS timing settings apply to forward-confirmed reverse DNS verification.
 See [crawler purposes and verification sources](/guide/bots-ip-intel#search-crawlers-verified-bots-not-allowlist-uas).

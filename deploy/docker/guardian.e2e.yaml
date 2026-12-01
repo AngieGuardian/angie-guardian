@@ -116,7 +116,7 @@ reputation:
 domains:
   crawler.localhost:
     verified_bots:
-      bots: [{name: duckduckbot}]
+      bots: [{name: duckduckbot}, {name: oai-searchbot}]
     waf:
       rules: { files: [ /etc/guardian/rules.d/exemption.yaml ] }
   # Fictional machine-client fixtures: every exemption retains security checks.

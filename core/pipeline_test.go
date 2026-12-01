@@ -142,6 +142,28 @@ func verifiedBotEngine(t *testing.T, r *stubResolver) *Engine {
 	return e
 }
 
+func TestPinterestPresetVerification(t *testing.T) {
+	e := testEngine(t)
+	cfg := loadTestConfig(t, `defaults:
+  verified_bots: {bots: [{name: pinterestbot}], spoof_action: deny}
+`)
+	if err := e.Reload(cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ ip, ua, ptr, forward, reason string }{
+		{"192.0.2.1", "Pinterest/0.2 (+https://www.pinterest.com/bot.html)", "crawl.pinterest.com", "192.0.2.1", "default"},
+		{"192.0.2.2", "Mozilla/5.0 (compatible; Pinterestbot/1.0; +https://www.pinterest.com/bot.html)", "crawl.pinterestcrawler.com", "192.0.2.2", "default"},
+		{"192.0.2.3", "Pinterestbot/1.0", "fakepinterest.com", "192.0.2.3", "bot_spoof:pinterestbot"},
+		{"192.0.2.4", "Pinterestbot/1.0", "other.pinterest.com", "192.0.2.9", "bot_spoof:pinterestbot"},
+	} {
+		e.BotVerifier().SetResolver(&stubResolver{ptr: map[string][]string{tc.ip: {tc.ptr + "."}}, fwd: map[string][]string{tc.ptr: {tc.forward}}})
+		d := e.Evaluate(t.Context(), req("site.test", tc.ip, "/", tc.ua))
+		if d.Reason != tc.reason || (tc.reason == "default" && d.PoWExemption != "verified_bot:pinterestbot") {
+			t.Errorf("%s: %+v", tc.ptr, d)
+		}
+	}
+}
+
 func TestVerifiedBotStage(t *testing.T) {
 	ctx := context.Background()
 	e := verifiedBotEngine(t, &stubResolver{
