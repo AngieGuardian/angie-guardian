@@ -61,7 +61,7 @@ Check store availability separately with
 Set `GUARDIAN_VERSION` to the release you want to run:
 
 ```sh
-export GUARDIAN_VERSION=1.9.0
+export GUARDIAN_VERSION=2.0.0
 docker pull "ghcr.io/angieguardian/angie-guardian:${GUARDIAN_VERSION}"
 # Or from GitLab:
 docker pull "registry.melroy.org/melroy/angie-guardian:${GUARDIAN_VERSION}"
