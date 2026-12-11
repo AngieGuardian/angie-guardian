@@ -366,11 +366,9 @@ end
 
 local counter = redis.call('GET', KEYS[2])
 local offenses = 1
-local counterTTL = -2
 if counter then
   offenses = (tonumber(counter) or 0) + 1
   if offenses < 1 then offenses = 1 end
-  counterTTL = redis.call('PTTL', KEYS[2])
 end
 
 local ttl = tonumber(ARGV[6])
@@ -386,10 +384,8 @@ while n < offenses and ttl < cap do
 end
 if ttl > cap then ttl = cap end
 
-redis.call('SET', KEYS[2], tostring(offenses))
-if counter then
-  if counterTTL > 0 then redis.call('PEXPIRE', KEYS[2], counterTTL) end
-else
+redis.call('SET', KEYS[2], tostring(offenses), 'KEEPTTL')
+if not counter then
   local freshTTL = tonumber(ARGV[8])
   if freshTTL > 0 then redis.call('PEXPIRE', KEYS[2], freshTTL) end
 end
@@ -462,15 +458,11 @@ end
 
 local counter = redis.call('GET', KEYS[1])
 local value = 1
-local counterTTL = -2
 if counter then
   value = (tonumber(counter) or 0) + 1
-  counterTTL = redis.call('PTTL', KEYS[1])
 end
-redis.call('SET', KEYS[1], tostring(value))
-if counter then
-  if counterTTL > 0 then redis.call('PEXPIRE', KEYS[1], counterTTL) end
-else
+redis.call('SET', KEYS[1], tostring(value), 'KEEPTTL')
+if not counter then
   local freshTTL = tonumber(ARGV[1])
   if freshTTL > 0 then redis.call('PEXPIRE', KEYS[1], freshTTL) end
 end
@@ -776,8 +768,16 @@ func (s *Redis) scanValues(ctx context.Context, keys []string, now time.Time) ([
 		if err != nil {
 			return nil, err
 		}
+		ttl, err := ttls[i].Result()
+		if err != nil {
+			return nil, err
+		}
+		// Only -1 means persistent. Skip expired and sub-millisecond keys.
+		if ttl <= 0 && ttl != -1 {
+			continue
+		}
 		var exp time.Time
-		if ttl := ttls[i].Val(); ttl > 0 {
+		if ttl > 0 {
 			exp = now.Add(ttl)
 		}
 		out = append(out, KV{Key: k, Value: v, ExpiresAt: exp})

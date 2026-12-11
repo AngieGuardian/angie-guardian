@@ -990,3 +990,39 @@ func TestRedisServerTime(t *testing.T) {
 		t.Fatalf("ServerTime = %v, want %v", got, frozen)
 	}
 }
+
+func TestRedisSubMillisecondExpiry(t *testing.T) {
+	mr := miniredis.RunT(t)
+	s := NewRedisFromClient(redis.NewClient(&redis.Options{Addr: mr.Addr()}))
+	defer s.Close()
+	ctx := t.Context()
+	for _, key := range []string{"blkct:test", "ev:test", "block:expiring", "block:permanent"} {
+		if err := s.Set(ctx, key, []byte("1"), 0); err != nil {
+			t.Fatal(err)
+		}
+		if key != "block:permanent" {
+			mr.SetTTL(key, 500*time.Microsecond)
+		}
+	}
+	kvs, _, err := s.ScanActiveBlocks(ctx, "block:", 10)
+	if err != nil || len(kvs) != 1 || kvs[0].Key != "block:permanent" || !kvs[0].ExpiresAt.IsZero() {
+		t.Errorf("expected only the permanent block, got %+v err=%v", kvs, err)
+	}
+	block, err := s.CommitBlock(ctx, BlockCommit{
+		BlockKey: "block:test", NewBlock: []byte("new"), BaseTTL: time.Minute, MaxTTL: time.Hour,
+		CounterKey: "blkct:test", CounterTTL: time.Hour, HoldKey: "unblk:test", GuardKey: "unblkgen:test",
+	})
+	if err != nil || !block.Committed || block.Offenses != 2 {
+		t.Fatalf("block commit = %+v err=%v", block, err)
+	}
+	event, err := s.CommitEvent(ctx, EventCommit{CounterKey: "ev:test", CounterTTL: time.Hour, HoldKey: "unblk:test"})
+	if err != nil || !event.Committed || event.Value != 2 {
+		t.Fatalf("event commit = %+v err=%v", event, err)
+	}
+	mr.FastForward(time.Millisecond)
+	for _, key := range []string{"blkct:test", "ev:test"} {
+		if mr.Exists(key) {
+			t.Errorf("%s survived its original expiry", key)
+		}
+	}
+}
