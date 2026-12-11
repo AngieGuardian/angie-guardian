@@ -140,8 +140,14 @@ rules:
       - "/yarn.lock"
     # Specific source/configuration filenames; public config.js routes remain usable.
     regexes:
-      - '(?i)(?:^|/)(?:config\.(?:py|toml|env)|secrets\.(?:json|env))(?:$|/|\.(?:bak|old|save)$|~$)'
-      - '(?i)(?:^|/)config/(?:master\.key|settings\.py|storage\.yml|application\.properties|parameters\.yml|prod\.exs)(?:$|/|\.(?:bak|old|save)$|~$)'
+      - "(?i)(?:^|/)(?:config\\.(?:py|toml|env)|secrets\\.(?:json|env|yaml)|\
+         databases\\.ya?ml|env\\.txt|redis\\.conf|\
+         (?:robomongo|launchsettings)\\.json|settings\\.inc\\.php|\
+         (?:etc/env|sites/[^/]+/settings)\\.php)(?:$|/|\\.(?:bak|old|save)$|~$)"
+      - "(?i)(?:^|/)config(?:\\.properties(?:\\.(?:bak|old|save)|~)$|\
+         /(?:master\\.key|settings\\.py|storage\\.yml|\
+         application\\.properties|parameters\\.yml|prod\\.exs)\
+         (?:$|/|\\.(?:bak|old|save)$|~$))"
       # Root disclosure probes only: nested filenames can be public source files.
       - '(?i)^/(?:(?:compose|serverless)\.ya?ml|appsettings\.production\.json)(?:$|/|\.(?:bak|old|save)$|~$)'
       - '(?i)^/config/(?:database\.json|environment\.json|settings\.local\.yml)(?:$|/|\.(?:bak|old|save)$|~$)'
