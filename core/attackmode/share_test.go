@@ -379,3 +379,34 @@ func TestDecayedReplicaDoesNotWriteBack(t *testing.T) {
 		t.Fatalf("adopting instance wrote its own posture vote: level=%d err=%v", got, err)
 	}
 }
+
+func TestSharedAttackDecaysAfterBothReplicasGoQuiet(t *testing.T) {
+	st := store.NewMemory()
+	defer st.Close()
+	cfg := testConfig()
+	cfg.SharePosture = true
+	c := &clock{}
+	c.t.Store(time.Now().UnixNano())
+	replicas := []*Detector{New(cfg, st, slog.New(slog.DiscardHandler)), New(cfg, st, slog.New(slog.DiscardHandler))}
+	for _, d := range replicas {
+		d.SetClockForTest(c.now)
+		d.evaluate(&cfg, Signals{StoreErrorRatio: 1}, Normal)
+		if d.localLevel() != Attack {
+			t.Fatal("expected independent local attack")
+		}
+	}
+	for elapsed := bucketWidth; elapsed <= 3*cfg.MinDwell+bucketWidth; elapsed += bucketWidth {
+		c.add(bucketWidth)
+		for _, d := range replicas {
+			d.TickForTest()
+			if elapsed == cfg.MinDwell && (d.localLevel() == Attack || d.State().Level != Attack) {
+				t.Fatalf("at dwell boundary local=%s fleet=%s", d.localLevel(), d.State().Level)
+			}
+		}
+	}
+	for _, d := range replicas {
+		if d.State().Level != Normal {
+			t.Fatalf("quiet fleet stuck at %s", d.State().Level)
+		}
+	}
+}

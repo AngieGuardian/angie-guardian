@@ -173,6 +173,8 @@ type Detector struct {
 	// for that level was at or above threshold; drives dwell + hysteresis.
 	// Guarded by evalMu.
 	lastAbove [3]int64
+	// Fleet-only holds must never extend the local vote. Guarded by evalMu.
+	fleetAbove [3]int64
 	// localLvl is this instance's own detected level (before adopting any
 	// peer level); it is what we publish to peers. Guarded by evalMu.
 	localLvl Level
@@ -506,7 +508,7 @@ func (d *Detector) evaluate(cfg *Config, sig Signals, peer Level) {
 	now := d.now()
 	// Shared posture values cross a trust boundary. Keep the state machine
 	// defensive even if a future store implementation bypasses sharePosture's
-	// parser: lastAbove is indexed only by the three valid enum values.
+	// parser: fleetAbove is indexed only by the three valid enum values.
 	if peer < Normal || peer > Attack {
 		peer = Normal
 	}
@@ -547,7 +549,7 @@ func (d *Detector) evaluate(cfg *Config, sig Signals, peer Level) {
 	case elevatedHit && cur < Attack:
 		local, reason = Elevated, elevatedReason
 	default:
-		local, reason = d.decayFrom(cfg, cur, now)
+		local, reason = decayFrom(cfg, cur, now, d.lastAbove[cur])
 	}
 	d.localLvl = local
 
@@ -562,19 +564,19 @@ func (d *Detector) evaluate(cfg *Config, sig Signals, peer Level) {
 		desired, treason = peer, "peer"
 	}
 	if peer > Normal {
-		d.lastAbove[peer] = now.UnixNano()
+		d.fleetAbove[peer] = now.UnixNano()
 	}
 	target := desired
 	currentState := d.state.Load()
 	published := currentState.Level
 	if desired < published && currentState.Reason != "forced" {
-		decayed, _ := d.decayFrom(cfg, published, now)
+		decayed, _ := decayFrom(cfg, published, now, max(d.lastAbove[published], d.fleetAbove[published]))
 		target = max(decayed, desired)
 		if target < published && target > Normal {
 			// A downward transition starts a fresh dwell at the intermediate
 			// posture; otherwise a peer-adopted Attack can fall through Elevated
 			// to Normal on consecutive ticks because Elevated was never observed.
-			d.lastAbove[target] = now.UnixNano()
+			d.fleetAbove[target] = now.UnixNano()
 		}
 		if target == published {
 			treason = ""
@@ -648,11 +650,10 @@ func (d *Detector) attackHalf(cfg *Config, sig Signals) bool {
 // time check implements the documented half-threshold exit hysteresis: load
 // sustained between 50% and 100% keeps refreshing lastAbove and holds the
 // level. Caller holds evalMu.
-func (d *Detector) decayFrom(cfg *Config, cur Level, now time.Time) (Level, string) {
+func decayFrom(cfg *Config, cur Level, now time.Time, last int64) (Level, string) {
 	if cur == Normal {
 		return Normal, ""
 	}
-	last := d.lastAbove[cur]
 	if last != 0 && now.Sub(time.Unix(0, last)) < cfg.MinDwell {
 		return cur, "" // still dwelling; reason recomputed by publish's short-circuit
 	}
