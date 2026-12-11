@@ -557,3 +557,38 @@ func TestNewRuleCacheFailsFast(t *testing.T) {
 		t.Fatal("invalid rules file must fail startup")
 	}
 }
+
+func TestReloadCoordinatedRuleSwap(t *testing.T) {
+	const first = "rules: [{id: first, keywords: [one]}]"
+	const second = "rules: [{id: second, keywords: [two]}]"
+	a, b, independent := writeRules(t, first), writeRules(t, second), writeRules(t, first)
+	paths := []string{a, b}
+	cache, err := NewRuleCacheVariants([]VariantSpec{
+		{Paths: paths}, {Paths: paths, DisabledIDs: []string{"first"}}, {Paths: []string{independent}},
+	}, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.Close()
+	write := func(path, rules string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(rules), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(a, second)
+	write(independent, second)
+	cache.reloadChanged()
+	key := VariantKey(paths, nil)
+	if cache.Get(key).Rules[0].ID != "first" || cache.Get(independent).Rules[0].ID != "second" {
+		t.Fatal("duplicate ID must reject only the affected group")
+	}
+	write(b, first)
+	cache.reloadChanged()
+	if rules := cache.Get(key).Rules; rules[0].ID != "second" || rules[1].ID != "first" {
+		t.Fatal("coordinated ID swap did not reload")
+	}
+	if rules := cache.Get(VariantKey(paths, []string{"first"})).Rules; len(rules) != 1 || rules[0].ID != "second" {
+		t.Fatal("swap lost scope exclusion")
+	}
+}

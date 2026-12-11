@@ -588,7 +588,7 @@ func NewRuleCacheVariants(specs []VariantSpec, log *slog.Logger) (*RuleCache, er
 		}
 	}
 	for _, v := range c.byKey {
-		set, err := v.build(nil, nil)
+		set, err := v.build(nil)
 		if err != nil {
 			return nil, fmt.Errorf("rules files %q (used by %s): %w", v.paths, strings.Join(v.scopes, ", "), err)
 		}
@@ -601,11 +601,16 @@ func NewRuleCacheVariants(specs []VariantSpec, log *slog.Logger) (*RuleCache, er
 	return c, nil
 }
 
-func (v *ruleVariant) build(candidateFile *ruleFile, candidate *RuleSet) (*RuleSet, error) {
+type ruleUpdate struct {
+	set  *RuleSet
+	hash uint64
+}
+
+func (v *ruleVariant) build(updates map[*ruleFile]ruleUpdate) (*RuleSet, error) {
 	sets := make([]*RuleSet, len(v.files))
 	for i, f := range v.files {
-		if f == candidateFile {
-			sets[i] = candidate
+		if update, ok := updates[f]; ok {
+			sets[i] = update.set
 		} else {
 			sets[i] = f.set.Load()
 		}
@@ -675,6 +680,7 @@ func (c *RuleCache) Start(interval time.Duration) {
 }
 
 func (c *RuleCache) reloadChanged() {
+	pending := make(map[*ruleFile]ruleUpdate)
 	for _, f := range c.fileOrder {
 		raw, err := safefile.Read(f.path, maxRulesBytes)
 		if err != nil {
@@ -692,36 +698,60 @@ func (c *RuleCache) reloadChanged() {
 			continue
 		}
 		logRuleWarnings(c.log, f.path, rs)
-		// Validate every dependent combined variant before installing any: an
-		// update that introduces a cross-file duplicate or removes an excluded
-		// ID is rejected wholesale for this source file.
-		sets := make([]*RuleSet, len(f.dependents))
-		ok := true
-		for i, v := range f.dependents {
-			combined, err := v.build(f, rs)
+		pending[f] = ruleUpdate{set: rs, hash: hash}
+	}
+
+	// Group changed files connected by shared variants. An invalid group
+	// must not prevent unrelated scopes from picking up valid updates.
+	for root := range pending {
+		group := make(map[*ruleFile]ruleUpdate)
+		queue := []*ruleFile{root}
+		for len(queue) > 0 {
+			f := queue[0]
+			queue = queue[1:]
+			update, ok := pending[f]
+			if !ok {
+				continue
+			}
+			group[f] = update
+			delete(pending, f)
+			for _, v := range f.dependents {
+				queue = append(queue, v.files...)
+			}
+		}
+		c.installGroup(group)
+	}
+}
+
+func (c *RuleCache) installGroup(group map[*ruleFile]ruleUpdate) {
+	// Validate all effective sets before publishing any source or variant.
+	// Leave hashes unchanged on rejection so a sibling edit can fix the group.
+	sets := make(map[*ruleVariant]*RuleSet)
+	for f := range group {
+		for _, v := range f.dependents {
+			if _, built := sets[v]; built {
+				continue
+			}
+			combined, err := v.build(group)
 			if err != nil {
 				c.log.Error("rules reload rejected, keeping previous rules",
-					"file", f.path, "effective_files", v.paths, "scopes", v.scopes, "err", err)
-				ok = false
-				break
+					"effective_files", v.paths, "scopes", v.scopes, "err", err)
+				return
 			}
-			sets[i] = combined
+			sets[v] = combined
 		}
-		if !ok {
-			// Keep retrying this content: a cross-file duplicate can become valid
-			// when another source changes, without this file being touched again.
-			continue
+	}
+	for f, update := range group {
+		f.set.Store(update.set)
+		f.hash.Store(update.hash)
+		c.log.Info("rules reloaded", "file", f.path, "rules", len(update.set.Rules))
+	}
+	for v, set := range sets {
+		v.set.Store(set)
+		if len(v.disabled) > 0 {
+			c.log.Info("waf rule exclusions active",
+				"files", v.paths, "disabled_ids", v.disabled, "scopes", v.scopes)
 		}
-		f.set.Store(rs)
-		for i, v := range f.dependents {
-			v.set.Store(sets[i])
-			if len(v.disabled) > 0 {
-				c.log.Info("waf rule exclusions active",
-					"files", v.paths, "disabled_ids", v.disabled, "scopes", v.scopes)
-			}
-		}
-		f.hash.Store(hash)
-		c.log.Info("rules reloaded", "file", f.path, "rules", len(rs.Rules))
 	}
 }
 
