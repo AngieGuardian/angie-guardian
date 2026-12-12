@@ -1,6 +1,6 @@
 module github.com/melroy89/angie-guardian
 
-go 1.27.4
+go 1.27.5
 
 require (
 	codeberg.org/miekg/dns v0.6.152
@@ -20,8 +20,8 @@ require (
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/testcontainers/testcontainers-go/modules/compose v0.45.0
 	github.com/tidwall/buntdb v1.4.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
 	gopkg.in/yaml.v3 v3.0.1

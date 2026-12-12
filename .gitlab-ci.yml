@@ -2,7 +2,7 @@ default:
   # Pinned (not golang:latest) so builds are reproducible and the toolchain
   # picks up stdlib security fixes deliberately. Bump when a newer patch
   # release lands, especially when govulncheck flags a std vuln fixed in it.
-  image: golang:1.27.4-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee
+  image: golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
 
   # Every job is cancellable by default, so pushing again to a branch (or main)
   # frees the runners instead of finishing a pipeline for a commit nobody cares
@@ -211,7 +211,7 @@ e2e:
       -w "$CI_PROJECT_DIR"
       -v angie-guardian-e2e-gomod:/go/pkg/mod
       -v angie-guardian-e2e-gocache:/root/.cache
-      golang:1.27.4-trixie@sha256:430985542100b871e108ccc00e8dcc5eef08ca14ee5825e98ebf563d8ffec4ee
+      golang:1.27.5-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c
       make e2e
 
 # NOTE: the fuzz targets (see `make fuzz`) are intentionally NOT a CI job.
