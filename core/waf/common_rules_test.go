@@ -205,6 +205,7 @@ func TestCommonRulesObservedCredentialAndConfigProbes(t *testing.T) {
 			"/credentials.ini", "/sendgrid.env", "/ses.env",
 		}},
 		{"application-config-probe", []string{
+			"/secrets.yaml", "/secrets.yml", "/config/secrets.yaml", "/config/secrets.yml",
 			"/properties/launchSettings.json", "/launchSettings.json", "/redis.conf", "/databases.yml",
 			"/config/databases.yaml", "/env.txt", "/robomongo.json", "/config/settings.inc.php",
 			"/app/etc/env.php", "/sites/default/settings.php",
@@ -251,6 +252,7 @@ func TestCommonRulesObservedCredentialAndConfigProbes(t *testing.T) {
 		"/p.php", "/debug.php", "/info", "/firebase.json", "/google-services.json",
 		"/config.js", "/manifest.json", "/openapi.json", "/wp-json/batch/v1",
 		"/dav/projects/10/", "/remote.php/dav/files/user/",
+		"/remote.php/dav/files/user/secrets.yaml", "/remote.php/dav/files/user/config/secrets.yml",
 		"/melroy/project.git/info/refs", "/project/-/archive/main/project-main.tar",
 	} {
 		t.Run("allowed"+path, func(t *testing.T) {
@@ -265,7 +267,7 @@ func TestCommonConfigFilenameBoundaries(t *testing.T) {
 	rs := loadCommonRules(t)
 	for _, name := range []string{
 		"docker-compose", "docker-compose.override.yml", "docker-compose.dev.yml",
-		"secrets.yml", "secrets.yaml", "config/secrets.yml", "config.json", "config.inc.php",
+		"config.json", "config.inc.php",
 		"config.php.bak", "config.php.old", "serverless.json", "serverless.yml", "amplify.yml",
 		"appsettings.json", "appsettings.development.json", "config.yaml", "config.yml",
 		"application.yml", "config/database.yml", "config/mail.php", "config/smtp.php",
