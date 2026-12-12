@@ -35,8 +35,10 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json/v2"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -134,8 +136,8 @@ func scenarioByName(name string) (scenarioSpec, error) {
 	return s, nil
 }
 
-func (s scenarioSpec) newRequest(baseURL, host, ip string, seq int64) (*http.Request, error) {
-	req, err := http.NewRequest(http.MethodGet, baseURL+s.path, nil)
+func (s scenarioSpec) newRequest(ctx context.Context, baseURL, host, ip string, seq int64) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+s.path, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +211,7 @@ func main() {
 		MaxIdleConnsPerHost: *concurrency * 2,
 		IdleConnTimeout:     90 * time.Second,
 	}
-	client := &http.Client{Transport: transport}
+	client := &http.Client{Transport: transport, Timeout: 10 * time.Second}
 
 	if *scenario == "token" {
 		cookie, err := bootstrapToken(client, *baseURL, *host, *ip, spec.userAgent)
@@ -233,18 +235,6 @@ func main() {
 		warmup: int64(*warmup), requests: int64(*requests), duration: *duration,
 	})
 
-	var all []time.Duration
-	for _, l := range result.latencies {
-		all = append(all, l...)
-	}
-	slices.Sort(all)
-	pct := func(p float64) time.Duration {
-		if len(all) == 0 {
-			return 0
-		}
-		return all[min(int(float64(len(all))*p), len(all)-1)]
-	}
-
 	n := result.measured.completed
 	elapsed := result.elapsed
 	if elapsed <= 0 {
@@ -256,9 +246,13 @@ func main() {
 	}
 	fmt.Printf("requests:   %d in %.2fs (errors=%d, unexpected-status=%d, unexpected-contract=%d)\n",
 		n, elapsed.Seconds(), result.measured.errors, result.measured.unexpectedStatus, result.measured.unexpectedContract)
+	if result.measured.cutoff+result.warmup.cutoff > 0 {
+		fmt.Printf("in flight at duration limit: %d measured, %d warmup\n", result.measured.cutoff, result.warmup.cutoff)
+	}
 	fmt.Printf("throughput: %.0f req/s\n", float64(n)/elapsed.Seconds())
+	p50, p90, p99, maximum := latencySummary(result.latencies)
 	fmt.Printf("latency:    p50=%v  p90=%v  p99=%v  max=%v\n",
-		pct(0.50), pct(0.90), pct(0.99), pct(0.9999))
+		p50, p90, p99, maximum)
 
 	fmt.Print("statuses:")
 	for status, count := range result.measured.statuses {
@@ -281,16 +275,32 @@ func main() {
 	}
 }
 
+func latencySummary(latencies [][]time.Duration) (p50, p90, p99, maximum time.Duration) {
+	var all []time.Duration
+	for _, l := range latencies {
+		all = append(all, l...)
+	}
+	slices.Sort(all)
+	pct := func(p float64) time.Duration {
+		if len(all) == 0 {
+			return 0
+		}
+		return all[min(int(float64(len(all))*p), len(all)-1)]
+	}
+	return pct(0.50), pct(0.90), pct(0.99), pct(1)
+}
+
 // Phase counters are worker-local: a status histogram must not introduce a
 // contended atomic increment into every request in the generator.
 type phaseCounts struct {
-	completed, errors, unexpectedStatus, unexpectedContract int64
-	statuses                                                [1000]int64 // net/http accepts three-digit response status codes.
+	completed, errors, cutoff, unexpectedStatus, unexpectedContract int64
+	statuses                                                        [1000]int64 // net/http accepts three-digit response status codes.
 }
 
 func (c *phaseCounts) add(other *phaseCounts) {
 	c.completed += other.completed
 	c.errors += other.errors
+	c.cutoff += other.cutoff
 	c.unexpectedStatus += other.unexpectedStatus
 	c.unexpectedContract += other.unexpectedContract
 	for status, count := range other.statuses {
@@ -329,7 +339,8 @@ func runLoad(client *http.Client, spec scenarioSpec, config loadConfig) loadResu
 		// measured request, advanced to the latest measured attempt's end. The
 		// throughput denominator is this window, not the configured duration,
 		// so a fixed-work run reports honestly however long it takes.
-		measureStartNano atomic.Int64
+		startOnce        sync.Once
+		measureStartNano int64
 		measureEndNano   atomic.Int64
 	)
 	// Per-second measured completions, so decay over the run is visible in the
@@ -341,9 +352,18 @@ func runLoad(client *http.Client, spec scenarioSpec, config loadConfig) loadResu
 	workers := make([]workerResult, config.concurrency)
 	warmupN := config.warmup
 	measuredN := config.requests
+	// Start the duration timer at the first measured attempt. Cancel outstanding
+	// work (including slow warmups) without reporting the cutoff as a server error.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var timer *time.Timer
 	// Failed attempts also bound the measured window, including all-error runs.
-	recordError := func(counts *phaseCounts, measured bool) {
-		counts.errors++
+	recordError := func(counts *phaseCounts, measured bool, err error) {
+		if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+			counts.cutoff++
+		} else {
+			counts.errors++
+		}
 		if !measured {
 			return
 		}
@@ -363,14 +383,17 @@ func runLoad(client *http.Client, spec scenarioSpec, config loadConfig) loadResu
 				seq := claimed.Add(1) - 1
 				measured := seq >= warmupN
 				if measured {
-					if measureStartNano.Load() == 0 {
-						measureStartNano.CompareAndSwap(0, time.Now().UnixNano())
-					}
+					startOnce.Do(func() {
+						measureStartNano = time.Now().UnixNano()
+						if measuredN == 0 {
+							timer = time.AfterFunc(config.duration, cancel)
+						}
+					})
 					if measuredN > 0 {
 						if seq >= warmupN+measuredN {
 							break // fixed work done
 						}
-					} else if time.Now().UnixNano()-measureStartNano.Load() >= config.duration.Nanoseconds() {
+					} else if time.Now().UnixNano()-measureStartNano >= config.duration.Nanoseconds() {
 						break // fixed duration elapsed (measured from warmup end)
 					}
 				}
@@ -378,15 +401,15 @@ func runLoad(client *http.Client, spec scenarioSpec, config loadConfig) loadResu
 				if measured {
 					counts = &workers[w].measured
 				}
-				req, err := spec.newRequest(config.baseURL, config.host, config.ip, seq)
+				req, err := spec.newRequest(ctx, config.baseURL, config.host, config.ip, seq)
 				if err != nil {
-					recordError(counts, measured)
+					recordError(counts, measured, err)
 					continue
 				}
 				start := time.Now()
 				resp, err := client.Do(req)
 				if err != nil {
-					recordError(counts, measured)
+					recordError(counts, measured, err)
 					continue
 				}
 				// Count observed HTTP statuses even if draining the body fails.
@@ -394,7 +417,7 @@ func runLoad(client *http.Client, spec scenarioSpec, config loadConfig) loadResu
 				_, bodyErr := io.Copy(io.Discard, resp.Body)
 				resp.Body.Close()
 				if bodyErr != nil {
-					recordError(counts, measured)
+					recordError(counts, measured, bodyErr)
 					continue
 				}
 				if resp.StatusCode != spec.wantStatus {
@@ -408,7 +431,7 @@ func runLoad(client *http.Client, spec scenarioSpec, config loadConfig) loadResu
 				}
 				end := time.Now()
 				lats = append(lats, end.Sub(start))
-				if s := measureStartNano.Load(); s != 0 {
+				if s := measureStartNano; s != 0 {
 					buckets[min(int((end.UnixNano()-s)/1e9), len(buckets)-1)].Add(1)
 				}
 				for {
@@ -422,9 +445,12 @@ func runLoad(client *http.Client, spec scenarioSpec, config loadConfig) loadResu
 		})
 	}
 	wg.Wait()
+	if timer != nil {
+		timer.Stop()
+	}
 
 	result := loadResult{
-		elapsed:   time.Duration(measureEndNano.Load() - measureStartNano.Load()),
+		elapsed:   time.Duration(measureEndNano.Load() - measureStartNano),
 		perSecond: make([]int64, len(buckets)),
 	}
 	for _, worker := range workers {

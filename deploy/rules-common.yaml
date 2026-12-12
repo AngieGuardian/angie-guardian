@@ -116,41 +116,18 @@ rules:
     description: Probes for framework configuration, secret YAMLs, build lockfiles, and orchestrators
     action: block
     targets: [ path ]
-    keywords:
-      - "/docker-compose"
-      - "/serverless.json"
-      - "/serverless.yml"
-      - "/amplify.yml"
-      - "/appsettings.json"
-      - "/appsettings.development.json"
-      - "/config.yaml"
-      - "/config.yml"
-      - "/config.json"
-      - "/config.inc.php"
-      - "/config.php.bak"
-      - "/config.php.old"
-      - "/application.yml"
-      - "/secrets.yml"
-      - "/config/database.yml"
-      - "/config/mail.php"
-      - "/config/smtp.php"
-      - "/web.config"
-      - "/composer.lock"
-      - "/package-lock.json"
-      - "/yarn.lock"
-    # Specific source/configuration filenames; public config.js routes remain usable.
     regexes:
-      - "(?i)(?:^|/)(?:config\\.(?:py|toml|env)|secrets\\.(?:json|env|yaml)|\
-         databases\\.ya?ml|env\\.txt|redis\\.conf|\
-         (?:robomongo|launchsettings)\\.json|settings\\.inc\\.php|\
-         (?:etc/env|sites/[^/]+/settings)\\.php)(?:$|/|\\.(?:bak|old|save)$|~$)"
-      - "(?i)(?:^|/)config(?:\\.properties(?:\\.(?:bak|old|save)|~)$|\
-         /(?:master\\.key|settings\\.py|storage\\.yml|\
-         application\\.properties|parameters\\.yml|prod\\.exs)\
-         (?:$|/|\\.(?:bak|old|save)$|~$))"
+      # Match whole filenames and common backups, keeping example files usable.
+      - '(?i)(?:^|/)(?:docker-compose(?:\.[\w.-]+)?\.ya?ml|docker-compose|serverless\.(?:json|yml)|amplify\.yml|appsettings(?:\.development)?\.json)(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)(?:^|/)(?:config\.(?:ya?ml|json|inc\.php|php\.(?:bak|old)|py|toml|env)|application\.yml|secrets\.(?:ya?ml|json|env))(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)(?:^|/)(?:web\.config|composer\.lock|package-lock\.json|yarn\.lock)(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)(?:^|/)config/(?:database\.yml|(?:mail|smtp)\.php|master\.key|settings\.py|storage\.yml|application\.properties|parameters\.yml|prod\.exs)(?:$|/|\.(?:bak|old|save)$|~$)'
       # Root disclosure probes only: nested filenames can be public source files.
       - '(?i)^/(?:(?:compose|serverless)\.ya?ml|appsettings\.production\.json)(?:$|/|\.(?:bak|old|save)$|~$)'
       - '(?i)^/config/(?:database\.json|environment\.json|settings\.local\.yml)(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)^/(?:(?:config/)?databases\.ya?ml|env\.txt|redis\.conf|robomongo\.json|(?:properties/)?launchsettings\.json)(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)^/(?:(?:config/)?settings\.inc\.php|(?:(?:app/)?etc/env|sites/[^/]+/settings)\.php)(?:$|/|\.(?:bak|old|save)$|~$)'
+      - '(?i)^/config\.properties(?:\.(?:bak|old|save)|~)$'
 
   # Database dumps, environment backups, and diagnostic disclosures
   - id: database-backup-probe

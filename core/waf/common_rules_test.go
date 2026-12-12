@@ -154,6 +154,10 @@ func TestCommonRulesObservedMaliciousProbes(t *testing.T) {
 		"/admin", "/admin/login", "/graphql", "/api/graphql", "/api/config",
 		"/api/v1/config", "/config.js", "/resources/config.js", "/firebase-config.json",
 		"/firebase.json", "/__/firebase/init.json", "/test.php", "/status.php",
+		"/config.jsonp", "/secrets.yml.example", "/secrets.yaml.example", "/web.config.sample",
+		"/remote.php/dav/files/user/databases.yml", "/project/-/blob/main/src/Properties/launchSettings.json",
+		"/config.yml.example", "/appsettings.json.example", "/composer.locked", "/package-lock.jsonp",
+		"/docker-compose.yml.example", "/config/database.yml.example", "/config/smtp.phpx",
 		"/settings.php", "/redis.conf.example", "/config.pyx", "/secrets.jsonp",
 		"/config/master.keyboard", "/config/storage.ymlp", "/secrets.environment",
 		"/debug/varsity", "/debug/pprofile", "/debug/default/indexer", "/_profiler/opening",
@@ -201,6 +205,9 @@ func TestCommonRulesObservedCredentialAndConfigProbes(t *testing.T) {
 			"/credentials.ini", "/sendgrid.env", "/ses.env",
 		}},
 		{"application-config-probe", []string{
+			"/properties/launchSettings.json", "/launchSettings.json", "/redis.conf", "/databases.yml",
+			"/config/databases.yaml", "/env.txt", "/robomongo.json", "/config/settings.inc.php",
+			"/app/etc/env.php", "/sites/default/settings.php",
 			"/compose.yaml", "/compose.yml", "/serverless.yaml",
 			"/appsettings.Production.json", "/config/database.json",
 			"/config/environment.json", "/config/settings.local.yml",
@@ -254,6 +261,24 @@ func TestCommonRulesObservedCredentialAndConfigProbes(t *testing.T) {
 	}
 }
 
+func TestCommonConfigFilenameBoundaries(t *testing.T) {
+	rs := loadCommonRules(t)
+	for _, name := range []string{
+		"docker-compose", "docker-compose.override.yml", "docker-compose.dev.yml",
+		"secrets.yml", "secrets.yaml", "config/secrets.yml", "config.json", "config.inc.php",
+		"config.php.bak", "config.php.old", "serverless.json", "serverless.yml", "amplify.yml",
+		"appsettings.json", "appsettings.development.json", "config.yaml", "config.yml",
+		"application.yml", "config/database.yml", "config/mail.php", "config/smtp.php",
+		"web.config", "composer.lock", "package-lock.json", "yarn.lock",
+	} {
+		for _, prefix := range []string{"/", "/nested/"} {
+			for _, suffix := range []string{"", "/details", ".bak", ".old", ".save", "~"} {
+				assertCommonRule(t, rs, prefix+name+suffix, "application-config-probe")
+			}
+		}
+	}
+}
+
 // These expectations preserve substring coverage as well as exact filenames.
 // Replacing keywords with bounded regexes must not silently lose suffixes.
 func TestCommonRulesDeduplicationCoverage(t *testing.T) {
@@ -270,10 +295,6 @@ func TestCommonRulesDeduplicationCoverage(t *testing.T) {
 		{"cloud-credentials-probe", []string{
 			"/terraform.tfstate", "/terraform.tfstate.backup",
 			"/privatekey", "/privatekey.json",
-		}},
-		{"application-config-probe", []string{
-			"/docker-compose", "/docker-compose.override.yml", "/docker-compose.dev.yml",
-			"/secrets.yml", "/config/secrets.yml",
 		}},
 		{"database-backup-probe", []string{"/phpinfo.php", "/info.php"}},
 	}

@@ -77,7 +77,7 @@ func TestRefusalScenarios(t *testing.T) {
 				t.Fatalf("scenario = path %q, status %d, throughAngie %t; want %q, %d, %t",
 					spec.path, spec.wantStatus, spec.throughAngie, tc.path, tc.status, tc.throughAngie)
 			}
-			req, err := spec.newRequest("http://127.0.0.1:8071", "example.com", "198.51.100.7", 0)
+			req, err := spec.newRequest(t.Context(), "http://127.0.0.1:8071", "example.com", "198.51.100.7", 0)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -247,7 +247,7 @@ func TestRunLoadDurationMode(t *testing.T) {
 	result := runLoad(server.Client(), spec, loadConfig{
 		baseURL: server.URL, concurrency: 2, warmup: 3, duration: 20 * time.Millisecond,
 	})
-	if result.warmup.completed != 3 || result.measured.completed == 0 || result.elapsed <= 0 || result.measured.statuses[200] != result.measured.completed {
+	if result.warmup.completed != 3 || result.measured.completed == 0 || result.elapsed <= 0 || result.measured.statuses[200] < result.measured.completed || result.measured.statuses[200] > result.measured.completed+result.measured.cutoff {
 		t.Fatalf("duration mode lost measured work: warmup=%+v measured=%+v elapsed=%s", result.warmup, result.measured, result.elapsed)
 	}
 }
@@ -272,5 +272,32 @@ func TestRotatingChallengeIPUsesFullPrivateRange(t *testing.T) {
 
 	if rotatingChallengeIP(0) == rotatingChallengeIP(1<<22) {
 		t.Fatal("challenge IP rotation still wraps at the former 10.64/10 boundary")
+	}
+}
+
+func TestRunLoadDurationCancelsStalledBody(t *testing.T) {
+	spec, _ := scenarioByName("allow")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-time.After(time.Second):
+			t.Error("response body was never cancelled")
+		}
+	}))
+	defer server.Close()
+	result := runLoad(server.Client(), spec, loadConfig{
+		baseURL: server.URL, concurrency: 1, duration: 20 * time.Millisecond,
+	})
+	if result.measured.cutoff != 1 || result.measured.errors != 0 || result.measured.completed != 0 {
+		t.Fatalf("completed=%d errors=%d cutoff=%d", result.measured.completed, result.measured.errors, result.measured.cutoff)
+	}
+}
+
+func TestLatencySummaryIncludesSlowestRequest(t *testing.T) {
+	// At this size the 99.99th percentile excludes the single slow request.
+	_, _, _, maximum := latencySummary([][]time.Duration{{time.Second}, make([]time.Duration, 20000)})
+	if maximum != time.Second {
+		t.Fatalf("maximum = %s, want 1s", maximum)
 	}
 }
