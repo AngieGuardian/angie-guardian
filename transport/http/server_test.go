@@ -1791,3 +1791,29 @@ func TestAuthRequestID(t *testing.T) {
 		seen[got] = true
 	}
 }
+
+func TestStatelessLongURIKeepsPathPolicy(t *testing.T) {
+	yaml := strings.Replace(testYAML, "noscript_fallback: true }", "noscript_fallback: true, token_ttl: 24h }", 1) + `    paths:
+      "/strict/":
+        pow: { token_ttl: 1h }
+`
+	ts, srv := testServerAndHandlerWithStore(t, yaml, unavailableCASStore{Store: store.NewMemory()}, nil)
+	srv.pow.NoJSMinDelay = 0
+	ip, ua := "198.51.100.77", "nojs"
+	uri := "/strict/page?q=" + strings.Repeat("x", 600)
+	id, _, _ := fetchChallengeForURI(t, ts, "html.test", ip, ua, uri)
+	if !pow.IsStatelessID(id) {
+		t.Fatal("expected stateless fallback")
+	}
+	resp := do(t, "GET", ts.URL+"/pass?cid="+id+"&nojs=1", guardianHeaders("html.test", ip, "/pass", ua), nil)
+	if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != uri {
+		t.Fatalf("redirect: %d %q", resp.StatusCode, resp.Header.Get("Location"))
+	}
+	if cookies := resp.Cookies(); len(cookies) != 1 || cookies[0].MaxAge != 3600 {
+		t.Fatal("expected one-hour path cookie")
+	}
+	resp = do(t, "GET", ts.URL+"/challenge", guardianHeaders("html.test", ip, "/strict/"+strings.Repeat("x", 2500), ua), nil)
+	if resp.StatusCode != http.StatusRequestURITooLong {
+		t.Fatalf("oversized challenge status = %d", resp.StatusCode)
+	}
+}

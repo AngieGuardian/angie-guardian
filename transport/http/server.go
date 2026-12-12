@@ -615,6 +615,10 @@ func (s *Server) handleChallenge(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	if errors.Is(err, pow.ErrStatelessURITooLong) {
+		http.Error(w, "URI too long for challenge", http.StatusRequestURITooLong)
+		return
+	}
 	if err != nil {
 		s.log.Error("challenge issuance failed", "host", host, "ip", ip, "err", err)
 		http.Error(w, "challenge unavailable", http.StatusServiceUnavailable)

@@ -94,3 +94,20 @@ func TestAdminTokenEmptyFileRejected(t *testing.T) {
 		t.Fatal("empty token file should be an error, not an empty bearer token")
 	}
 }
+
+func TestAdminTokenDanglingSymlink(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "admin.token")
+	if err := os.Symlink("missing", path); err != nil {
+		t.Fatal(err)
+	}
+	if token, err := LoadOrCreateAdminToken(path); err == nil || token != "" {
+		t.Fatal("expected an error and no token")
+	}
+	if target, err := os.Readlink(path); err != nil || target != "missing" {
+		t.Fatalf("symlink changed: %q, %v", target, err)
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Fatalf("unexpected files: %v, %v", entries, err)
+	}
+}

@@ -20,19 +20,23 @@ import (
 // a dashboard session or a scripted curl keeps working across restarts and
 // the operator never has to invent a token by hand.
 func LoadOrCreateAdminToken(path string) (string, error) {
-	raw, err := os.ReadFile(path)
-	switch {
-	case err == nil:
-		token := strings.TrimSpace(string(raw))
-		if token == "" {
-			return "", fmt.Errorf("%s exists but is empty; delete it to generate a fresh token", path)
-		}
-		return token, nil
-	case errors.Is(err, os.ErrNotExist):
+	token, err := readAdminToken(path)
+	if errors.Is(err, os.ErrNotExist) {
 		return generateAdminToken(path)
-	default:
+	}
+	return token, err
+}
+
+func readAdminToken(path string) (string, error) {
+	raw, err := os.ReadFile(path)
+	if err != nil {
 		return "", err
 	}
+	token := strings.TrimSpace(string(raw))
+	if token == "" {
+		return "", fmt.Errorf("%s exists but is empty; delete it to generate a fresh token", path)
+	}
+	return token, nil
 }
 
 // GenerateAdminToken returns a fresh random bearer token (not persisted).
@@ -79,7 +83,8 @@ func generateAdminToken(path string) (string, error) {
 		return "", err
 	}
 	if err := os.Link(tmp, path); errors.Is(err, os.ErrExist) {
-		return LoadOrCreateAdminToken(path)
+		// Read the winner once. A dangling symlink also occupies the path.
+		return readAdminToken(path)
 	} else if err != nil {
 		return "", err
 	}

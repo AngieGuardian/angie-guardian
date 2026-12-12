@@ -499,6 +499,7 @@ type RuleCache struct {
 type ruleFile struct {
 	path       string
 	hash       atomic.Uint64 // FNV-64a of the last loaded file contents
+	brokenHash *uint64       // poller only, suppress repeat diagnostics for invalid content
 	set        atomic.Pointer[RuleSet]
 	dependents []*ruleVariant
 }
@@ -684,17 +685,24 @@ func (c *RuleCache) reloadChanged() {
 	for _, f := range c.fileOrder {
 		raw, err := safefile.Read(f.path, maxRulesBytes)
 		if err != nil {
+			pending[f] = ruleUpdate{}
 			c.log.Warn("rules file unreadable, keeping loaded rules", "file", f.path, "err", err)
 			continue
 		}
 		hash := contentHash(raw)
+		if f.brokenHash != nil && hash == *f.brokenHash {
+			pending[f] = ruleUpdate{}
+			continue
+		}
+		f.brokenHash = nil
 		if hash == f.hash.Load() {
 			continue
 		}
 		rs, err := compileRules(raw, f.path)
 		if err != nil {
 			c.log.Error("rules reload failed, keeping previous rules", "file", f.path, "err", err)
-			f.hash.Store(hash) // don't retry-spam the same broken version
+			f.brokenHash = &hash
+			pending[f] = ruleUpdate{}
 			continue
 		}
 		logRuleWarnings(c.log, f.path, rs)
@@ -705,6 +713,7 @@ func (c *RuleCache) reloadChanged() {
 	// must not prevent unrelated scopes from picking up valid updates.
 	for root := range pending {
 		group := make(map[*ruleFile]ruleUpdate)
+		valid := true
 		queue := []*ruleFile{root}
 		for len(queue) > 0 {
 			f := queue[0]
@@ -713,13 +722,17 @@ func (c *RuleCache) reloadChanged() {
 			if !ok {
 				continue
 			}
+			// Failed reads and compiles still connect the whole update group.
+			valid = valid && update.set != nil
 			group[f] = update
 			delete(pending, f)
 			for _, v := range f.dependents {
 				queue = append(queue, v.files...)
 			}
 		}
-		c.installGroup(group)
+		if valid {
+			c.installGroup(group)
+		}
 	}
 }
 

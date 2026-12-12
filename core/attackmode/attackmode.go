@@ -515,7 +515,7 @@ func (d *Detector) evaluate(cfg *Config, sig Signals, peer Level) {
 
 	// Manual pin overrides detection in both directions (kill switch).
 	if lvl, pinned := d.resolvePin(now); pinned {
-		d.localLvl = lvl
+		// Keep the automatic vote independent of the local override.
 		d.publish(cfg, lvl, "forced", now)
 		return
 	}
@@ -667,7 +667,7 @@ func decayFrom(cfg *Config, cur Level, now time.Time, last int64) (Level, string
 // level is unchanged preserves the current reason (a dwell "hold").
 func (d *Detector) publish(cfg *Config, level Level, reason string, now time.Time) {
 	cur := d.state.Load()
-	if reason == "" && level == cur.Level {
+	if reason == "" && level == cur.Level && cur.Reason != "forced" {
 		reason = cur.Reason // holding at the same level keeps its reason
 	}
 	next := &State{

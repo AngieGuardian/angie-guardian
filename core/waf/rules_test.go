@@ -592,3 +592,45 @@ func TestReloadCoordinatedRuleSwap(t *testing.T) {
 		t.Fatal("swap lost scope exclusion")
 	}
 }
+
+func TestReloadKeepsGroupOnSourceFailure(t *testing.T) {
+	const first = "rules: [{id: first, keywords: [one]}]"
+	const second = "rules: [{id: second, keywords: [two]}]"
+	const replacement = "rules: [{id: replacement, keywords: [three]}]"
+	a, b, separate := writeRules(t, first), writeRules(t, second), writeRules(t, first)
+	paths := []string{a, b}
+	cache, err := NewRuleCacheVariants([]VariantSpec{{Paths: paths}, {Paths: []string{separate}}}, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cache.Close()
+	key := VariantKey(paths, nil)
+	before := cache.Get(key)
+	write := func(path, contents string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(a, replacement)
+	write(separate, second)
+	write(b, "rules: [")
+	for range 2 {
+		cache.reloadChanged()
+		if cache.Get(key) != before || cache.Get(separate).Rules[0].ID != "second" {
+			t.Fatal("broken group must stay unchanged while independent updates publish")
+		}
+	}
+	if err := os.Remove(b); err != nil {
+		t.Fatal(err)
+	}
+	cache.reloadChanged()
+	if cache.Get(key) != before {
+		t.Fatal("unreadable sibling allowed partial reload")
+	}
+	write(b, second)
+	cache.reloadChanged()
+	if cache.Get(key).Rules[0].ID != "replacement" {
+		t.Fatal("pending update lost after repair")
+	}
+}

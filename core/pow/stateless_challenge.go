@@ -12,6 +12,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -40,9 +41,11 @@ const (
 	statelessSolveDomainV2 = "guardian-stateless-chal-v2\x00"
 )
 
-// statelessMaxURI caps the redirect URI carried in the payload, so a crafted
-// long URI cannot bloat the challenge ID.
-const statelessMaxURI = 512
+// Reserve 1 KiB of the 4 KiB solve body for the proof and JSON envelope.
+const statelessMaxID = 3 * 1024
+
+// ErrStatelessURITooLong means the full policy URI cannot fit in a challenge.
+var ErrStatelessURITooLong = errors.New("URI too long for stateless challenge")
 
 // statelessSkew tolerates modest clock skew between issuing and redeeming
 // instances that share the signing key.
@@ -107,8 +110,8 @@ func (m *Manager) IssueStatelessWithSpec(host, ip, uri string, spec ProofSpec, a
 	if _, err := m.refreshKeys(false); err != nil {
 		return nil, fmt.Errorf("refresh stateless signing keys: %w", err)
 	}
-	if len(uri) > statelessMaxURI {
-		uri = "/"
+	if len(uri) > statelessMaxID {
+		return nil, ErrStatelessURITooLong
 	}
 	var random [12]byte
 	if _, err := rand.Read(random[:]); err != nil {
@@ -137,6 +140,11 @@ func (m *Manager) IssueStatelessWithSpec(host, ip, uri string, spec ProofSpec, a
 	payload, err := json.Marshal(&p)
 	if err != nil {
 		return nil, err
+	}
+	// Account for JSON escaping, the proof parameters and base64 expansion.
+	// Substituting a shorter URI would select a different policy at redemption.
+	if len(prefix)+b64.EncodedLen(len(payload))+1+b64.EncodedLen(sha256.Size) > statelessMaxID {
+		return nil, ErrStatelessURITooLong
 	}
 	secret := m.issuingSecret()
 	id, solve := m.encodeStatelessChallengeFor(secret, payload, prefix, authDomain, solveDomain)

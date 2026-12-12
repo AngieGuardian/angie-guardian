@@ -410,3 +410,20 @@ func TestSharedAttackDecaysAfterBothReplicasGoQuiet(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalAttackPinNeverBecomesFleetVote(t *testing.T) {
+	st := store.NewMemory()
+	defer st.Close()
+	cfg := testConfig()
+	cfg.SharePosture = true
+	local := New(cfg, st, slog.New(slog.DiscardHandler))
+	peer := New(cfg, st, slog.New(slog.DiscardHandler))
+	local.Pin(Attack, 0)
+	local.TickForTest()
+	local.Unpin()
+	local.TickForTest()
+	peer.TickForTest()
+	if local.State().Level != Normal || peer.State().Level != Normal {
+		t.Fatalf("idle levels after unpin: local=%s peer=%s", local.State().Level, peer.State().Level)
+	}
+}
