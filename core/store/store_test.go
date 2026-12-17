@@ -147,6 +147,26 @@ func assertDeadlineExpiry(t *testing.T, s Store, advance func(time.Duration), sh
 	}
 }
 
+// A relative TTL becomes a deadline before the store acquires its write
+// lock. A delayed write can legitimately return zero without creating a key.
+// Only retry that outcome when the entire TTL elapsed during the call.
+func seedExpiringCounter(t *testing.T, name string, ttl time.Duration, want int64, increment func(string, time.Duration) (int64, error)) (string, time.Duration) {
+	t.Helper()
+	for attempt := 0; ; attempt++ {
+		key := fmt.Sprintf("%s%d", name, attempt)
+		start := time.Now()
+		n, err := increment(key, ttl)
+		elapsed := time.Since(start)
+		if err == nil && n == want {
+			return key, ttl
+		}
+		if err != nil || n != 0 || elapsed < ttl || attempt == 3 {
+			t.Fatalf("%s = %d, %v after %v (TTL %v); want %d, nil", name, n, err, elapsed, ttl, want)
+		}
+		ttl *= 4
+	}
+}
+
 func backends(t *testing.T) map[string]backend {
 	t.Helper()
 	bunt, err := NewBuntDB(filepath.Join(t.TempDir(), "test.db"), BuntDBOptions{Sync: true})
@@ -494,23 +514,23 @@ func assertStoreConformance(t *testing.T, s Store, advance func(time.Duration), 
 			if err := s.Set(ctx, "ttl", []byte("x"), shortTTL); err != nil {
 				t.Fatal(err)
 			}
-			if n, err := s.Incr(ctx, "ctr2", shortTTL); err != nil || n != 1 {
-				t.Fatalf("first short Incr = %d, %v; want 1, nil", n, err)
-			}
-			if n, err := s.IncrBy(ctx, "byctr2", 4, shortTTL); err != nil || n != 4 {
-				t.Fatalf("first short IncrBy = %d, %v; want 4, nil", n, err)
-			}
+			ctr, ctrTTL := seedExpiringCounter(t, "Incr", shortTTL, 1, func(key string, ttl time.Duration) (int64, error) {
+				return s.Incr(ctx, key, ttl)
+			})
+			byCtr, byTTL := seedExpiringCounter(t, "IncrBy", shortTTL, 4, func(key string, ttl time.Duration) (int64, error) {
+				return s.IncrBy(ctx, key, 4, ttl)
+			})
 			if err := s.Set(ctx, "scan:dead", []byte("gone"), shortTTL); err != nil {
 				t.Fatal(err)
 			}
-			advance(shortTTL + margin)
+			advance(max(ctrTTL, byTTL) + margin)
 			if _, ok, err := s.Get(ctx, "ttl"); err != nil || ok {
 				t.Fatalf("expired key = present %t, %v; want false, nil", ok, err)
 			}
-			if n, err := s.Incr(ctx, "ctr2", time.Minute); err != nil || n != 1 {
+			if n, err := s.Incr(ctx, ctr, time.Minute); err != nil || n != 1 {
 				t.Fatalf("Incr after expiry = %d, %v; want 1, nil", n, err)
 			}
-			if n, err := s.IncrBy(ctx, "byctr2", 2, time.Minute); err != nil || n != 2 {
+			if n, err := s.IncrBy(ctx, byCtr, 2, time.Minute); err != nil || n != 2 {
 				t.Fatalf("IncrBy after expiry = %d, %v; want 2, nil", n, err)
 			}
 			kvs, err := s.Scan(ctx, "scan:")
