@@ -63,6 +63,8 @@ click an ID in **Recent decisions** to open **Request Details** in place.
 The panel shows the action, reason and request details. Select the IP to
 inspect it, or use **Open Full Request Lookup** for a shareable URL.
 
+![Request Details for a challenge showing the full request ID, the Angie access-log hint, and the Copy Request ID button](/dashboard-request-details.png)
+
 **Before upgrading Guardian**, replace `angie-guardian.conf` and
 `angie-guardian-location.conf` with the release copies, or merge their changes
 into your local snippets. Update `angie-json-log.conf` if you use `guardian_json`.
