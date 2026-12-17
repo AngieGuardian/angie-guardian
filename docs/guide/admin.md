@@ -21,27 +21,27 @@ totals, use [Prometheus and Grafana](/guide/production#prometheus-grafana).
 
 ### System health
 
-Open **Health** to check store latency and errors, load shedding, block offload, proof-of-work
-fallbacks, attack posture and feed health. A red store warning can appear
+Open **Health** to check store latency and errors, load shedding, block
+offload, proof-of-work fallbacks, attack posture and feed health. A red store warning can appear
 while Guardian continues serving traffic in fail-open mode.
 
 Use **Domains** to check which policies are active, **Anomaly baselines** to
-check model coverage, and **IP intelligence** for GeoIP databases and feed
-refresh errors. **Crawler feeds** shows the background crawler address lists,
+check model coverage on **Health**, and **Intelligence** for GeoIP databases
+and feed refresh errors. **Crawler Feeds** shows the background crawler address lists,
 their source, last successful refresh, and whether each list is still usable.
 
 ![Health page showing component checks and recent health history](/dashboard-health.png)
 
 ### Traffic observer
 
-The **Traffic observer** panel appears when observation is enabled. It shows
+The **Traffic observer** panel on **Activity** appears when observation is enabled. It shows
 the latest complete minute and recent periods of sustained traffic pressure
 on the selected hosts and routes. See [Traffic observer](/guide/traffic-observer)
 for setup and how to interpret the readings.
 
 ### Find IP or request ID {#ip-lookup}
 
-Use the dashboard search to look up an IP address or trace a request to its
+Use **IP Lookup** to look up an IP address or trace a request to its
 retained Guardian decision.
 
 #### Look up an IP address
@@ -59,7 +59,8 @@ Choose **Open Full IP Lookup** for a bookmarkable `?ip=` URL.
 #### Find a request from the Angie access log
 
 Paste the `request_id` from a protected site's `guardian_json` access log, or
-click an ID in **Recent decisions** to open **Request Details** in place.
+click an ID in **Recent decisions** to open **Request Details** in place. On
+narrow layouts, open **View** to find the request ID.
 The panel shows the action, reason and request details. Select the IP to
 inspect it, or use **Open Full Request Lookup** for a shareable URL.
 
@@ -92,8 +93,9 @@ restart.
 
 ### Graphs
 
-- **Over time** shows when challenges, refusals or denies rose and which
-  reasons drove the change. Select a window from **5m** to **all**.
+- **Traffic Activity** and **Decision Breakdown** appear on **Overview** and
+  **Activity**. Use **Window** to choose a range from **5m** to **All**. The
+  **Activity** page also shows **Decisions by reason over time**.
 - **Totals** counts from daemon start. Use the PoW funnel to see how many
   challenges were solved, and **Solve time by domain** or **by client** to
   spot puzzles that may be too costly. Client groups use a sample and
@@ -117,7 +119,7 @@ recent non-allow decisions. Click an IP to look it up or a category to filter
 #### World map
 
 The map appears when you configure a [GeoIP location database](/guide/bots-ip-intel#country-or-city-both-go-in-location-db).
-Click a country to filter the activity feed. Hold **Ctrl** or **Cmd** to zoom
+Click a country to filter the **Decisions** page. Hold **Ctrl** or **Cmd** to zoom
 with the mouse wheel, or pinch on a touchscreen. **Reset view** restores the
 world view. The country table includes places listed as **Not on map**.
 
@@ -126,7 +128,8 @@ world view. The country table includes places listed as **Not on map**.
 **Server traffic** adds total requests, live connections, status codes,
 bandwidth, upstream health and cache activity to the dashboard. It uses
 [Angie's HTTP API](#enabling-the-angie-api) and shows panels for the counters
-configured on your instance.
+configured on your instance. When server-zone data is available, **Overview**
+also shows request rate and response totals.
 
 ![Angie traffic dashboard with request rates, response codes and upstream health](/dashboard-angie.png)
 
