@@ -123,7 +123,8 @@
   .chart-window-tools select { font: inherit; color: var(--ink); background: var(--surface);
                                border: 1px solid var(--border); border-radius: 6px;
                                padding: 0.12rem 0.35rem; cursor: pointer; }
-  .chart-card .canvas-wrap { position: relative; height: 220px; margin-top: 0.5rem; }
+  /* Match the integer canvas buffer width to avoid blurring text in fractional grid tracks. */
+  .chart-card .canvas-wrap { position: relative; width: round(down, 100%, 1px); height: 220px; margin-top: 0.5rem; }
   /* A row-per-item chart grows with its data, so past a screenful it scrolls in
      place rather than stretching the section. The plot scrolls whole, value
      axis included. Taller than the tables get: rows are the point here, so show
@@ -536,14 +537,26 @@
   th, .tablewrap.scrolly th { color: var(--ink-2); background: color-mix(in srgb,var(--plane) 70%,var(--surface)); font-weight: 600; }
   td { vertical-align: middle; padding: 10px 12px; }
   td.wrap { word-break: normal; overflow-wrap: anywhere; }
-  .tablewrap:has(#decisions) { max-height: max(360px, calc(100dvh - 230px)); min-height: 200px; overflow: auto; }
+  .tablewrap:has(#decisions) { container-type: inline-size; max-height: max(360px, calc(100dvh - 230px)); min-height: 200px; overflow: auto; }
   .tablewrap:has(#decisions) th { position: sticky; top: 0; z-index: 1; }
   :is(#decisions,#latest) tr { cursor: pointer; }
   :is(#decisions,#latest) td { white-space: nowrap; overflow: hidden; max-width: 16rem; text-overflow: ellipsis; }
-  #decisions td:nth-last-child(2),
-  #decisions td:has(.request-link) .meta { display: none; }
-  .tablewrap:has(#decisions) th:nth-last-child(2) { display: none; }
-  #decisions td.geo-detail, #dec-geo { display: none; }
+  #decisions .request-link, #detail .request-link { font: 12px ui-monospace, monospace; }
+  #detail .request-link { display: block; margin-bottom: 5px; }
+  #decisions .request-id { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  #decisions .user-agent { max-width: clamp(12rem, 19cqw, 30rem); }
+  #decisions td:has(.request-id) { max-width: 18rem; }
+  @container (960px <= width < 1500px) {
+    .tablewrap:has(#decisions) :is(td,th) { padding-inline: 7px; }
+    #decisions td.wrap { max-width: 10rem; }
+    #decisions .request-id { overflow: hidden; text-overflow: ellipsis; }
+  }
+  @container (width < 1140px) {
+    #decisions .user-agent, #dec-ua { display: none; }
+  }
+  @container (width < 960px) {
+    #decisions .request-id, #decisions .geo-detail, #dec-geo { display: none; }
+  }
   .inspect { color: var(--accent); padding: 4px 10px; }
   #inspector { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(460px, 100% - 32px); max-width: none;
     color: var(--ink); background: var(--surface); border: 0; overflow-wrap: anywhere;
@@ -563,7 +576,44 @@
   .chart-data:hover { color: var(--accent); }
   #detail h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 18px 0 5px; }
   #detail button { margin: 16px 8px 0 0; }
-  #detail a { color: var(--accent); }
+  #inspector a { color: var(--accent); }
+  #inspector .dialog-heading { z-index: 1; }
+  #inspector .dialog-heading h2 { margin-right: auto; }
+  #inspector:has(#lookup-card) { width: min(700px, 100% - 32px); }
+  #inspector #lookup-card { padding: 0; border: 0; }
+  #inspector #lu-ip { font-size: 19px; }
+  #inspector #lu-block-detail:empty { display: none; }
+  #inspector #lu-block-detail { flex-basis: 100%; }
+  #inspector #lu-controls { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px; align-items: center; }
+  #inspector #lu-block-reason { flex: 1 1 100px; min-width: 90px; }
+  #inspector #lu-block-ttl { width: 98px; }
+  #inspector #lu-err:empty { display: none; }
+  #lu-controls { display: contents; }
+  #inspector #lu-intel { color: var(--ink); font-size: 14px; margin-top: 16px; }
+  #inspector #lu-dec-totals { border-top: 1px solid var(--grid); padding-top: 16px; }
+  #inspector #lu-decisions td { padding: 8px; }
+  #inspector #lu-decisions td:last-child, #inspector #lookup-card th:last-child { display: none; }
+  #inspector #lookup-card .tablewrap { max-height: 48dvh; overscroll-behavior: contain; }
+  #inspector .panel-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
+  #inspector .panel-actions a { display: inline-flex; align-items: center; min-height: 36px; }
+  #inspector button { min-height: 36px; }
+  #panel-message:not(:empty) { margin-top: 14px; }
+  #request-preview p { margin: 8px 0; }
+  #request-preview h3 { margin: 16px 0 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  #request-preview strong { display: block; margin-top: 18px; }
+  #request-preview code { font-size: 13px; }
+  @media (max-width: 700px) {
+    #inspector #lookup-card thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+    #inspector #lookup-card :is(table,tbody) { display: block; }
+    #inspector #lu-decisions tr { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 12px; border-bottom: 1px solid var(--grid); }
+    #inspector #lu-decisions td { border: none; padding: 0; }
+    #inspector #lu-decisions td.wrap { flex-basis: 100%; min-width: 0; }
+    #inspector .dialog-heading h2 { font-size: 16px; }
+    #inspector .dialog-heading button { padding-inline: 8px; }
+    #inspector #lu-block-ttl { width: 84px; font-size: 14px; }
+    #inspector #lu-block { padding-inline: 7px; }
+    #inspector .panel-actions { gap: 8px; }
+  }
   @media (min-width: 901px) {
     #rail nav strong:first-child { margin-top: 0; }
     #app.compact { --rail: 76px; }
@@ -993,22 +1043,24 @@
       <strong id="lu-ip"></strong>
       <span id="lu-block-chip"></span>
       <span class="meta" id="lu-block-detail"></span>
-      <button type="button" id="lu-unblock" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3"/></svg>Unblock</button>
-      <label class="opt reset-backoff-opt" id="lu-reset-backoff-opt" hidden
-             title="Also clear the 24h repeat-offender counter, so a later block starts at the base TTL instead of a doubled one. The counters that caused this block are always cleared.">
-        <input type="checkbox" class="reset-backoff" id="lu-reset-backoff" checked>
-        reset backoff
-      </label>
-      <input id="lu-block-ttl" placeholder="TTL (24h)" size="8"
-             title="Accepts s, m, h, d, w, mon, y (e.g. 30m, 12h, 30d, 1y). Default 24h." hidden>
-      <input id="lu-block-reason" aria-label="Block reason" placeholder="reason" size="14" maxlength="200" hidden>
-      <button type="button" id="lu-block" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block</button>
-      <span class="err" id="lu-err"></span>
+      <div id="lu-controls">
+        <button type="button" id="lu-unblock" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3"/></svg>Unblock</button>
+        <label class="opt reset-backoff-opt" id="lu-reset-backoff-opt" hidden
+               title="Also clear the 24h repeat-offender counter, so a later block starts at the base TTL instead of a doubled one. The counters that caused this block are always cleared.">
+          <input type="checkbox" class="reset-backoff" id="lu-reset-backoff" checked>
+          reset backoff
+        </label>
+        <input id="lu-block-ttl" aria-label="Block duration" placeholder="TTL (24h)" size="8"
+               title="Accepts s, m, h, d, w, mon, y (e.g. 30m, 12h, 30d, 1y). Default 24h." hidden>
+        <input id="lu-block-reason" aria-label="Block reason" placeholder="reason" size="14" maxlength="200" hidden>
+        <button type="button" id="lu-block" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block</button>
+      </div>
+      <span class="err" id="lu-err" role="status"></span>
     </div>
     <div class="meta" id="lu-intel"></div>
     <div id="lu-feeds"></div>
     <div class="toolbar" id="lu-dec-totals" style="margin:0.6rem 0 0;" hidden></div>
-    <div class="tablewrap scrolly" style="margin-top:0.6rem;">
+    <div class="tablewrap scrolly" role="region" aria-label="Recent decisions for this IP" tabindex="0" style="margin-top:0.6rem;">
       <table>
         <thead><tr>
           <th title="Local time; hover a cell for the date">Time</th>
@@ -1088,9 +1140,9 @@
         <th title="Request Host header; click to filter this host">Host</th>
         <th title="Client IP; click to look it up">IP</th>
         <th id="dec-geo" hidden
-            title="Country, city and network of the IP; click the country to filter it">Geo</th>
+            title="Country of the IP; click to filter">Geo</th>
         <th title="Method and URI requested; click to filter the query-stripped path; a solve row names the page its challenge was for">Request</th>
-        <th title="Client User-Agent; forgeable; click to filter the exact value">User-Agent</th><th>Details</th>
+        <th id="dec-ua" title="Client User-Agent; click to filter the exact value">User-Agent</th><th>Details</th>
       </tr></thead>
       <tbody id="decisions"></tbody>
     </table>
@@ -1504,10 +1556,17 @@
   </dialog>
   <dialog id="inspector" aria-labelledby="detail-heading" closedby="any">
     <div class="dialog-heading">
+      <button id="panel-back" hidden>← Back</button>
       <h2 id="detail-heading">Decision Details</h2>
       <form method="dialog"><button>Close</button></form>
     </div>
-    <div id="detail"></div>
+    <div id="detail" hidden></div>
+    <div id="request-preview" hidden></div>
+    <div id="ip-preview" hidden>
+      <div id="panel-message" role="status"></div>
+      <div class="panel-actions" id="ip-actions"></div>
+      <div id="ip-result"></div>
+    </div>
   </dialog>
 </main>
 
@@ -2607,7 +2666,7 @@
     link.addEventListener("click", (e) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return; // keep open-in-new-tab
       e.preventDefault();
-      openLookup(ip);
+      previewIP(ip);
     });
     return link;
   };
@@ -3741,7 +3800,8 @@
     $("page-title").textContent = active.title;
     document.title = active.title + " | Guardian";
     if (valuesPanel.open) valuesPanel.close();
-    if ($("inspector").open) $("inspector").close();
+    if (panel.open) panel.close();
+    resetPanel();
     closeMenu();
     window.scrollTo(0, 0);
     $("page-title").focus({preventScroll:true});
@@ -3823,11 +3883,104 @@
     });
   }
 
+  const requestIDLink = (d) => {
+    const link = el("a", "drill-link request-link", d.request_id);
+    link.title = "Look up request ID " + d.request_id;
+    link.href = "?request_id=" + encodeURIComponent(d.request_id);
+    link.onclick = (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      previewRequest(d);
+    };
+    return link;
+  };
+
+  // One modal owns focus and dismissal. Retain the previous view and its scroll
+  // position when following a decision to a request and then to its IP.
+  const panel = $("inspector");
+  const trail = [];
+  const showPanel = (view, title) => {
+    if (panel.open) {
+      const current = trail.at(-1);
+      current.scroll = panel.scrollTop;
+      current.focus = document.activeElement;
+      current.view.hidden = true;
+    }
+    trail.push({view, title});
+    view.hidden = false;
+    $("detail-heading").textContent = title;
+    $("panel-back").hidden = trail.length < 2;
+    if (!panel.open) panel.showModal();
+    else $("panel-back").focus();
+    panel.scrollTop = 0;
+  };
+  const leavePanel = () => {
+    const {view} = trail.pop();
+    view.hidden = true;
+    if (view === $("ip-preview")) {
+      lookupSeq++;
+      lookupIP = null;
+      $("lookup-card").hidden = true;
+      $("request-card").after($("lookup-card"));
+      $("ip-actions").replaceChildren();
+      resetLookupForm();
+    }
+  };
+  const resetPanel = () => {
+    while (trail.length) leavePanel();
+  };
+  panel.addEventListener("close", () => { if (!panel.open) resetPanel(); });
+  $("panel-back").onclick = () => {
+    leavePanel();
+    const previous = trail.at(-1);
+    previous.view.hidden = false;
+    $("detail-heading").textContent = previous.title;
+    $("panel-back").hidden = trail.length < 2;
+    panel.scrollTop = previous.scroll;
+    previous.focus?.focus({preventScroll:true});
+  };
+
+  const fullLookup = (link, key, value, open) => {
+    link.href = "?" + key + "=" + encodeURIComponent(value);
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      panel.close();
+      resetPanel();
+      open(value);
+    };
+  };
+  const requestHint = "Match this ID to request_id in Angie’s guardian_json access log.";
+  const previewRequest = d => {
+    const view = $("request-preview");
+    const full = el("a", "", "Open Full Request Lookup →");
+    fullLookup(full, "request_id", d.request_id, openRequest);
+    const actions = el("div", "panel-actions");
+    actions.append(copyButton("Copy Request ID", d.request_id), full);
+    view.replaceChildren(el("strong", "", d.action + " — " + d.reason),
+      el("p", "meta", new Date(d.time).toLocaleString()),
+      el("h3", "", "Request ID"), el("code", "", d.request_id),
+      el("p", "meta", requestHint), actions,
+      el("h3", "", "Host"), el("div", "", d.host),
+      el("h3", "", "Request"), el("div", "", requestText(d)),
+      el("h3", "", "IP"), ipLink(d.ip),
+      el("h3", "", "User-Agent"), el("div", "", d.ua || "–"));
+    showPanel(view, "Request Details");
+  };
+  const copyButton = (label, text) => {
+    const button = el("button", "", label);
+    button.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        button.textContent = "Copied";
+      } catch { button.textContent = "Copy unavailable"; }
+    };
+    return button;
+  };
   const inspectDecision = (d) => {
-    const panel = $("inspector");
     const detail = $("detail");
     const labels = ["Time", "Action", "Solve", "Reason", "Host", "IP", "Location", "Request", "User-Agent"];
-    const cells = decisionCells(d, true, true);
+    const cells = decisionCells(d, true, true, {details: true});
     cells[0].textContent = cells[0].title || cells[0].textContent;
     if (cells[2].title) cells[2].textContent = cells[2].title;
     detail.replaceChildren();
@@ -3838,23 +3991,19 @@
       detail.append(el("h3", "", labels[i]), value);
     });
     if (d.request_id) {
-      const copy = el("button", "", "Copy Request ID");
-      copy.onclick = async () => {
-        try {
-          await navigator.clipboard.writeText(d.request_id);
-          copy.textContent = "Copied";
-        } catch { copy.textContent = "Copy unavailable"; }
-      };
-      detail.append(copy);
+      detail.append(el("h3", "", "Request ID"), requestIDLink(d),
+        el("div", "meta", requestHint));
+      detail.append(copyButton("Copy Request ID", d.request_id));
     }
-    detail.onclick = e => { if (e.target.closest("a")) panel.close(); };
+    detail.onclick = e => {
+      if (e.target.closest("a:not(.ip-link,.request-link)")) panel.close();
+    };
     if (d.ip) {
       const lookup = el("button", "", "View IP History");
-      lookup.onclick = () => { panel.close(); openLookup(d.ip); };
+      lookup.onclick = () => previewIP(d.ip);
       detail.append(lookup);
     }
-    panel.showModal();
-    panel.scrollTop = 0;
+    showPanel(detail, "Decision Details");
   };
 
   const decisionRow = (d, cells) => {
@@ -3883,7 +4032,7 @@
     $("latest-scope").textContent = FACET_KEYS.some(hasFacet) || $("f-action").value || $("f-text").value ? "Filtered" : "";
   };
 
-  const decisionCells = (d, hasSolve, hasGeo) => {
+  const decisionCells = (d, hasSolve, hasGeo, {details = false} = {}) => {
     const action = td(null, "");
     action.appendChild(el("span", "chip " + d.action, d.action));
     const cells = [timeCell(d.time), action];
@@ -3895,36 +4044,33 @@
     if (d.pow_exemption) {
       reasonCell.appendChild(el("div", "muted", "PoW exemption: " + d.pow_exemption));
     }
-    if (d.request_id) {
-      const link = el("a", "drill-link request-link", d.request_id);
-      link.href = "?request_id=" + encodeURIComponent(d.request_id);
-      link.onclick = (event) => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-        event.preventDefault();
-        openRequest(d.request_id);
-      };
-      const detail = el("div", "meta");
-      detail.append(link);
-      reasonCell.append(detail);
-    }
     cells.push(reasonCell);
     cells.push(facetCell("host", normalizedHost(d.host), d.host || "(empty)"), ipCell(d.ip));
     if (hasGeo) {
-      const geo = decisionGeoCell(d);
+      const geo = details ? decisionGeoCell(d) : d.country
+        ? facetCell("country", d.country, countryName(d.country)) : td("", "–");
       geo.classList.add("geo-detail");
       cells.push(geo);
     }
-    cells.push(d.uri
+    const request = d.uri
       ? facetCell("path", decisionPath(d.uri), requestText(d))
-      : td("wrap", requestText(d)));
-    cells.push(facetCell("ua", d.ua || "", d.ua || "(empty)"));
+      : td("wrap", requestText(d));
+    if (!details && d.request_id) {
+      const id = el("div", "request-id", "ID ");
+      id.append(requestIDLink(d));
+      request.append(id);
+    }
+    const agent = facetCell("ua", d.ua || "", d.ua || "(empty)");
+    agent.classList.add("user-agent");
+    agent.title = d.ua || "";
+    cells.push(request, agent);
     return cells;
   };
 
   const renderDecisions = () => {
     const action = $("f-action").value;
     const needle = $("f-text").value.trim().toLowerCase();
-    const hasGeo = lastDecisions.some(hasGeoInfo);
+    const hasGeo = lastDecisions.some(d => d.country);
     $("dec-geo").hidden = !hasGeo;
     // Computed over the whole feed rather than the visible page, like Geo, so
     // the column does not appear and vanish as you page through.
@@ -3956,7 +4102,7 @@
         link.addEventListener("click", (e) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey) return; // keep open-in-new-tab
           e.preventDefault();
-          openLookup(needle);
+          previewIP(needle);
         });
         empty.replaceChildren("No matches in the " + lastDecisions.length +
           " fetched rows. ", link);
@@ -4143,9 +4289,31 @@
     $("lu-dec-empty").hidden = rows.length > 0;
   };
 
+  const resetLookupForm = () => {
+    $("lu-block-ttl").value = "";
+    $("lu-block-reason").value = "";
+    $("lu-err").textContent = "";
+  };
+  // Move the existing lookup card rather than duplicating its controls, live
+  // data and action handlers. The page URL stays untouched until full lookup.
+  const previewIP = ip => {
+    resetLookupForm();
+    lookupIP = null;
+    $("lookup-card").hidden = true;
+    $("ip-result").append($("lookup-card"));
+    $("panel-message").textContent = "Looking up " + ip + "…";
+    const full = el("a", "", "Open Full IP Lookup →");
+    fullLookup(full, "ip", ip, openLookup);
+    $("ip-actions").replaceChildren(copyButton("Copy IP", ip), full);
+    showPanel($("ip-preview"), "IP Details");
+    doLookup(ip);
+  };
+
   const doLookup = async (ip) => {
     const seq = ++lookupSeq;
     const fresh = ip !== lookupIP;
+    const preview = !$("ip-preview").hidden;
+    const message = $(preview ? "panel-message" : "lookup-err");
     const [block, intel, ring] = await Promise.all([
       api("/admin/blocks/" + encodeURIComponent(ip)).catch((e) => ({ error: e.message })),
       api("/admin/intel/" + encodeURIComponent(ip)).catch((e) => ({ error: e.message })),
@@ -4161,14 +4329,14 @@
     // already-open lookup is known-valid, so a later failure (store outage)
     // renders inline instead of closing the card mid-incident.
     if (fresh && block.error && intel.error) {
-      $("lookup-err").textContent = block.error;
+      message.textContent = block.error;
       return;
     }
     // Prefer the backend's canonical form ("::ffff:1.2.3.4" becomes "1.2.3.4")
     // so the ring scan and the shareable URL use the form decisions record.
     lookupIP = !block.error && block.ip ? block.ip : ip;
-    setLookupURL(lookupIP);
-    $("lookup-err").textContent = "";
+    if (!preview) setLookupURL(lookupIP);
+    message.textContent = "";
     $("lu-ip").textContent = lookupIP;
 
     // Block status, with the matching action inline: Unblock when it is
@@ -4216,7 +4384,9 @@
       feeds.replaceChildren();
     } else {
       const info = intel.info || {};
-      intelLine.textContent = geoText(info) || "No GeoIP data for this IP.";
+      const place = geoText({...info, country: info.country && countryName(info.country)});
+      intelLine.textContent = [place, info.asn && info.as_org ? "AS" + info.asn : ""]
+        .filter(Boolean).join(", ") || "No GeoIP data for this IP.";
       if ((info.city || info.subdivision) && info.accuracy_radius_km >= COARSE_RADIUS_KM) {
         intelLine.title = "approximate: " + info.accuracy_radius_km + " km radius";
       }
@@ -4229,7 +4399,8 @@
     renderLookupDecisions(ring ? ring.decisions || []
       : lastDecisions.filter((d) => d.ip === lookupIP), !!ring);
     $("lookup-card").hidden = false;
-    $("lookup-clear").hidden = false;
+    if (fresh) $("lookup-card").querySelector(".tablewrap").scrollTo(0, 0);
+    if (!preview) $("lookup-clear").hidden = false;
   };
 
   const isRequestID = (id) => /^[0-9a-f]{32}$/i.test(id);
@@ -4745,14 +4916,14 @@
     lastDecisionWindow = chartDecisions.window;
     // Keep the keyboard target in place while reading a row or its dialog.
     // Other live metrics continue updating on schedule.
-    if (!$("inspector").open && !document.querySelector(":is(#latest,#decisions) :focus-visible")) {
+    if (!panel.open && !document.querySelector(":is(#latest,#decisions) :focus-visible")) {
       renderDecisions();
     }
 
     // Keep an open lookup current: re-check block status and intel alongside
     // the tick and re-scan the freshly fetched ring. Best-effort like the
     // other optional fetches; a failure renders inline in the card.
-    if (lookupIP && shell.dataset.page === "lookup") doLookup(lookupIP).catch(() => {});
+    if (lookupIP && (shell.dataset.page === "lookup" || !$("ip-preview").hidden)) doLookup(lookupIP).catch(() => {});
 
     // Domains.
     const doms = Object.entries(config.domains || {}).sort((a, b) => a[0].localeCompare(b[0]));
@@ -5002,8 +5173,11 @@
   };
   const logout = (msg) => {
     valuesPanel.close();
-    $("inspector").close();
+    panel.close();
+    resetPanel();
     $("detail").replaceChildren();
+    $("request-preview").replaceChildren();
+    resetLookupForm();
     closeMenu();
     healthChecks.length = 0;
     lastCounters = null;
@@ -5188,15 +5362,16 @@
   // Inline unblock on the lookup card, reusing the blocks table's DELETE path.
   // The forced render refreshes both the blocks table and this card.
   $("lu-unblock").addEventListener("click", async () => {
-    if (!lookupIP) return;
+    const target = lookupIP;
+    if (!target) return;
     let res;
     try {
-      res = await unblock(lookupIP);
+      res = await unblock(target);
     } catch (err) {
-      if (err.message !== "unauthorized") $("lu-err").textContent = "unblock failed: " + err.message;
+      if (lookupIP === target && err.message !== "unauthorized") $("lu-err").textContent = "unblock failed: " + err.message;
       return;
     }
-    $("lu-err").textContent = resetWarning(res);
+    if (lookupIP === target) $("lu-err").textContent = resetWarning(res);
     lastBlocksAt = 0;
     refreshAfterAction();
   });
@@ -5205,25 +5380,24 @@
   // blocks form uses; that form stays for blocking an IP you have not looked
   // up. Blank TTL and reason let the server apply its defaults.
   $("lu-block").addEventListener("click", async () => {
-    if (!lookupIP) return;
+    const target = lookupIP;
+    if (!target) return;
     const body = {};
     const ttl = $("lu-block-ttl").value.trim();
     const reason = $("lu-block-reason").value.trim();
     if (ttl) body.ttl = ttl;
     if (reason) body.reason = reason;
     try {
-      await api("/admin/blocks/" + encodeURIComponent(lookupIP), {
+      await api("/admin/blocks/" + encodeURIComponent(target), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
     } catch (err) {
-      if (err.message !== "unauthorized") $("lu-err").textContent = "block failed: " + err.message;
+      if (lookupIP === target && err.message !== "unauthorized") $("lu-err").textContent = "block failed: " + err.message;
       return;
     }
-    $("lu-err").textContent = "";
-    $("lu-block-ttl").value = "";
-    $("lu-block-reason").value = "";
+    if (lookupIP === target) resetLookupForm();
     lastBlocksAt = 0;
     refreshAfterAction();
   });
