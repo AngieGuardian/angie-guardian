@@ -396,6 +396,23 @@
   .geography:has(#geomap-card[hidden]) .rankings { min-height: 120px; }
   .rankings .tablewrap td:first-child { padding-bottom: 12px; }
   .chart-card .label { font-size: 16px; font-weight: 600; color: var(--ink); gap: 8px; flex-wrap: wrap; }
+  .chart-card.solve-card { padding: 0; overflow: hidden; }
+  .solve-card:not([hidden]) { display: flex; flex-direction: column; }
+  .solve-card .tablewrap { flex: 1 0 auto; }
+  .solve-card table { height: 100%; max-height: 15rem; }
+  .solve-card thead { height: 1px; }
+  .solve-card .label { padding: 16px 20px; }
+  .solve-card .label > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+  .solve-card svg { color: var(--ink-2); }
+  .solve-card .tablewrap { border: 0; border-top: 1px solid var(--grid); border-radius: 0; box-shadow: none; }
+  .solve-card :is(th,td) { padding-inline: 20px; }
+  .solve-card :is(th,td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .solve-card td { padding-block: 13px; }
+  #solve-clients td:first-child { text-transform: capitalize; }
+  @media (max-width: 600px) {
+    .solve-card .label { padding: 14px; }
+    .solve-card :is(th,td) { padding-inline: 9px; }
+  }
   .chart-card .meta { font-weight: 400; font-size: 12px; }
   .chart-group-head { border: 0; padding: 0; align-items: center; margin-top: 20px; }
   .chart-group-head h2 { margin: 0; }
@@ -1116,8 +1133,8 @@
     <!-- Who is paying how much for the proof of work. Two tables rather than
          charts: both are short, and the numbers are the point. -->
     <div class="charts even" data-pages="activity">
-      <div class="chart-card" id="card-solve-domains" hidden>
-        <div class="label"><span>Solve time by domain</span>
+      <div class="chart-card solve-card" id="card-solve-domains" hidden>
+        <div class="label"><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Solve Time by Domain</span>
           <span class="meta">client-reported, since daemon start</span></div>
         <div class="tablewrap">
           <table>
@@ -1131,8 +1148,8 @@
           </table>
         </div>
       </div>
-      <div class="chart-card" id="card-solve-clients" hidden>
-        <div class="label"><span>Solve time by client</span>
+      <div class="chart-card solve-card" id="card-solve-clients" hidden>
+        <div class="label"><span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 17H3V4h17v4M9 17v4m-4 0h8"/><rect x="15" y="10" width="7" height="11" rx="1"/></svg>Solve Time by Client</span>
           <span class="meta" id="chart-solve-clients-n"></span></div>
         <div class="tablewrap">
           <table>
