@@ -4582,13 +4582,16 @@
     const signals = h.store_signals || {};
     const thresholds = h.store_thresholds || {};
     const shed = h.shed || null;
-    const fallback = h.pow_fallback || null;
+    const powDisabled = h.pow_enabled === false;
+    const fallback = powDisabled ? null : h.pow_fallback;
     const enf = h.enforcement || null;
     const deltas = counterDeltas({
       shed: shed ? shed.shed : undefined,
       passToken: shed ? shed.pass_token : undefined,
-      stateless: fallback ? fallback.issued_stateless_fallback : undefined,
-      casFailed: fallback ? fallback.spent_cas_failed : undefined,
+      ...(powDisabled ? {} : {
+        stateless: fallback?.issued_stateless_fallback,
+        casFailed: fallback?.spent_cas_failed,
+      }),
     });
 
     const storeDown = !!store && store.probed && !store.up;
@@ -4647,7 +4650,10 @@
     }
 
     let powOk = null, powDetail = "no metrics";
-    if (fallback) {
+    if (powDisabled) {
+      powOk = true;
+      powDetail = "Disabled";
+    } else if (fallback) {
       const totals = count(fallback.issued_stateless_fallback) + " stateless fallback, " +
         count(fallback.spent_cas_failed) + " single-spend CAS failures since start";
       if (!deltas) {
@@ -4662,8 +4668,14 @@
       }
     }
 
-    let attackOk = null, attackDetail = "not configured";
-    if (stats.attack && stats.attack.level) {
+    // A manual pin can raise posture even when automatic detection is off.
+    const attackDisabled = h.attack_mode_enabled === false &&
+      (!stats.attack?.level || stats.attack.level === "normal");
+    let attackOk = null, attackDetail = "not reported";
+    if (attackDisabled) {
+      attackOk = true;
+      attackDetail = "Disabled";
+    } else if (stats.attack?.level) {
       attackOk = stats.attack.level === "normal";
       attackDetail = stats.attack.level +
         (hasTime(stats.attack.since) ? " since " + clock(stats.attack.since) : "");
@@ -4672,8 +4684,10 @@
     // Reputation feeds come from /admin/intel, which the dashboard already
     // fetches. A feed with zero entries is not proof of failure (a list can
     // legitimately be empty); only "not loaded" or a refresh error is.
-    const feeds = (intel && intel.enabled && intel.intel && intel.intel.feeds) || [];
-    let feedOk = null, feedDetail = "no reputation feeds configured";
+    const reportedFeeds = intel?.enabled === false ? [] : intel?.intel?.feeds;
+    const feedsReported = Array.isArray(reportedFeeds);
+    const feeds = feedsReported ? reportedFeeds : [];
+    let feedOk = feedsReported ? true : null, feedDetail = feedsReported ? "Disabled" : "not reported";
     if (feeds.length) {
       const broken = feeds.filter((f) => !f.loaded || f.last_error);
       feedOk = broken.length === 0;
@@ -4685,8 +4699,8 @@
 
     const latency = store?.probed ? (store.latency_ms || 0).toFixed(1) + " ms" : "–";
     const entries = enf?.mirror?.seeded ? count(enf.mirror.entries) : "–";
-    const posture = displayName(stats.attack?.level);
-    const fallbacks = fallback ? count(fallback.issued_stateless_fallback) : "–";
+    const posture = attackDisabled ? "Disabled" : displayName(stats.attack?.level);
+    const fallbacks = powDisabled ? "Disabled" : fallback ? count(fallback.issued_stateless_fallback) : "–";
     const rows = [
       { name:"Store", ok:!storeDegraded, detail:storeDetail.join(", "), fields:[
         ["Backend",displayName(store?.backend)], ["Probe Latency",latency],
@@ -4702,12 +4716,12 @@
         ["Mirror",enf ? enf.mirror?.seeded ? "Seeded" : "Pending" : "–"],
         ["Entries",entries], ["Enforcement",enf ? enf.sinks?.length ? "External sinks" : "In daemon" : "–"],
         ...(enf?.sinks || []).map(s => [s.name, s.healthy ? "Healthy" : "Degraded"])] },
-      { name:"Proof of Work", observing:!!fallback, ok:powOk, detail:powDetail, fields:[
+      { name:"Proof of Work", observing:!!fallback, ok:powOk, detail:powDetail, fields:powDisabled ? [["Status","Disabled"]] : [
         ["Stateless Fallbacks",fallbacks], ["CAS Failures",fallback ? count(fallback.spent_cas_failed) : "–"],
         ["Failures Since Last Check",deltas ? count(deltas.casFailed) : "–"]] },
-      { name:"Attack Posture", ok:attackOk, detail:attackDetail, fields:[
+      { name:"Attack Posture", ok:attackOk, detail:attackDetail, fields:attackDisabled ? [["Status","Disabled"]] : [
         ["Mode",posture], ["Since",hasTime(stats.attack?.since) ? new Date(stats.attack.since).toLocaleString() : "–"]] },
-      { name:"Reputation Feeds", ok:feedOk, detail:feedDetail, fields:[
+      { name:"Reputation Feeds", ok:feedOk, detail:feedDetail, fields:feedsReported && !feeds.length ? [["Status","Disabled"]] : [
         ["Loaded",feeds.filter(f => f.loaded).length + " / " + feeds.length],
         ["Entries",count(feeds.reduce((sum,f) => sum + (f.entries || 0),0))],
         ["With Issues",count(feeds.filter(f => !f.loaded || f.last_error).length)]] }

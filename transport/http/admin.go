@@ -169,6 +169,10 @@ func NewAdminServer(engine *core.Engine, cfg *core.Config, m *metrics.Metrics, t
 	// page calls with a token the operator pastes once), so serving the shell
 	// unauthenticated is safe. Off by default; enable with admin.dashboard.
 	if cfg.Admin.Dashboard {
+		s.mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
+			securityHeaders(w, "", "")
+			http.Redirect(w, r, "/admin/dashboard", http.StatusFound)
+		})
 		s.mux.HandleFunc("GET /admin/dashboard", s.handleDashboard)
 		// The chart libraries and map data are vendored (web/vendor) and served
 		// same-origin, unauthenticated for the same reason as the dashboard
@@ -757,7 +761,20 @@ func challengeStats(families []*dto.MetricFamily) map[string]any {
 // degradation. Current-window ratios come from the detector, and windowed
 // latency quantiles are left to Prometheus, which computes them correctly.
 func (s *AdminServer) healthStats(families []*dto.MetricFamily) map[string]any {
-	out := map[string]any{}
+	cfg := s.engine.Config()
+	powEnabled := cfg.Defaults.PoWAnywhere()
+	if !powEnabled {
+		for _, domain := range cfg.DomainViews() {
+			if domain.PoWAnywhere() {
+				powEnabled = true
+				break
+			}
+		}
+	}
+	out := map[string]any{
+		"pow_enabled":         powEnabled,
+		"attack_mode_enabled": cfg.AttackMode.Enabled,
+	}
 
 	if hc := s.engine.Health(); hc != nil {
 		st := hc.Status()
@@ -781,7 +798,7 @@ func (s *AdminServer) healthStats(families []*dto.MetricFamily) map[string]any {
 		}
 		// Resolved thresholds, not the raw YAML: 0 means the signal is off, and
 		// the dashboard must not call a component degraded against it.
-		am := s.engine.Config().AttackModeSettings()
+		am := cfg.AttackModeSettings()
 		out["store_thresholds"] = map[string]any{
 			"error_ratio": am.StoreErrorRatio, "slow_ratio": am.StoreSlowRatio,
 		}

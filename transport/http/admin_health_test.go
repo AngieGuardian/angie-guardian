@@ -383,3 +383,26 @@ func TestAdminStatsHealthWithoutMetrics(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminHealthOptionalComponents(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		config := reportYAML
+		if enabled {
+			config += `
+attack_mode: { enabled: true }
+signing_key_file: test-signing.key
+domains:
+  example.org:
+    paths:
+      "/app/":
+        pow: { enabled: true }
+`
+		}
+		ts, _ := reportServer(t, config)
+		stats := decodeJSON(t, adminReq(t, ts, "GET", "/admin/stats", adminToken, ""))
+		h := stats["health"].(map[string]any)
+		if h["pow_enabled"] != enabled || h["attack_mode_enabled"] != enabled {
+			t.Errorf("expected optional components enabled=%t, got %v", enabled, h)
+		}
+	}
+}

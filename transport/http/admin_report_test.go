@@ -452,6 +452,20 @@ func TestAdminStatsNeverFallsBackToStoreScan(t *testing.T) {
 	}
 }
 
+func TestAdminDashboardRoot(t *testing.T) {
+	ts, _ := reportServer(t, reportYAML)
+	for _, scheme := range []string{"http", "https"} {
+		w := httptest.NewRecorder()
+		ts.Config.Handler.ServeHTTP(w, httptest.NewRequest("GET", scheme+"://example.org/", nil))
+		if location := w.Header().Get("Location"); w.Code != http.StatusFound || location != "/admin/dashboard" {
+			t.Errorf("%s root: status %d, location %q", scheme, w.Code, location)
+		}
+	}
+	if resp := adminReq(t, ts, "GET", "/unknown", "", ""); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("unknown path: status = %d, want 404", resp.StatusCode)
+	}
+}
+
 func TestAdminDashboardGate(t *testing.T) {
 	// Enabled: served without a token (static shell; data endpoints stay guarded).
 	ts, _ := reportServer(t, reportYAML)
@@ -469,6 +483,9 @@ func TestAdminDashboardGate(t *testing.T) {
 
 	// Disabled (the default): the route does not exist.
 	off, _ := reportServer(t, "store: { backend: memory }\n")
+	if resp := adminReq(t, off, "GET", "/", "", ""); resp.StatusCode != http.StatusNotFound {
+		t.Errorf("dashboard disabled: root status = %d, want 404", resp.StatusCode)
+	}
 	if resp := adminReq(t, off, "GET", "/admin/dashboard", "", ""); resp.StatusCode != http.StatusNotFound {
 		t.Errorf("dashboard disabled: status = %d, want 404", resp.StatusCode)
 	}
