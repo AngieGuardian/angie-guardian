@@ -404,12 +404,53 @@
   .legend div { display: flex; align-items: center; padding: 7px 0; font-size: 13px; }
   .legend strong { margin-left: auto; font-variant-numeric: tabular-nums; }
   #offenders { display: block; margin-top: 12px; }
-  #offenders > :not(.selected) { display: none; }
+  [data-page="overview"] #offenders > :not(.selected) { display: none; }
+
+  /* Overview shares the rankings with the full comparison view. */
+  [data-page="offenders"] .geography { grid-template-columns: minmax(0,1fr); }
+  [data-page="offenders"] .rankings { display: contents; }
+  [data-page="offenders"] .rankings > .label { display: none; }
+  [data-page="offenders"] #offenders {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(max(30%, min(100%, 390px)), 1fr));
+    gap: 16px;
+    margin: 0;
+  }
+  [data-page="offenders"] #offenders .tablewrap {
+    border: 1px solid var(--grid);
+    border-radius: 12px;
+    max-height: 390px;
+  }
+  [data-page="offenders"] #offenders th { color: var(--ink); font-size: 14px; }
+  [data-page="offenders"] #offenders td:first-child { overflow-wrap: anywhere; }
   #offenders .tablewrap { border: 0; border-radius: 0; max-height: 320px; box-shadow: none; }
   #offenders td:first-child { background: linear-gradient(var(--accent),var(--accent)) left bottom / var(--share) 4px no-repeat; }
   #offenders td.hits { font-weight: 600; }
   #offenders th:last-child { text-align: right; }
   .preview h2 a { float: right; color: var(--accent); font-size: 14px; text-decoration: none; }
+  #traffic-summary { margin-top: 16px; font-variant-numeric: tabular-nums; }
+  #traffic-summary h2, #traffic-rate, #response-counts { display: flex; align-items: center; gap: 10px; }
+  #traffic-summary h2 { margin: 0 0 14px; font-size: 16px; }
+  #traffic-summary h2 .icon { color: var(--accent); }
+  #traffic-summary a { margin-left: auto; color: var(--accent); text-decoration: none; font-size: 13px; }
+  #traffic-summary a:hover { text-decoration: underline; }
+  #traffic-metrics { display: grid; grid-template-columns: 30% 1fr; gap: 24px; }
+  #traffic-metrics > div:first-child { padding-right: 24px; border-right: 1px solid var(--grid); }
+  #traffic-rate { margin-top: 5px; font-size: 26px; letter-spacing: -.03em; }
+  #traffic-rate svg { flex: 1; min-width: 0; height: 38px; color: var(--accent); }
+  #response-bar { display: flex; background: var(--grid); height: 9px; border-radius: 6px; overflow: hidden; margin: 9px 0; }
+  #response-counts { justify-content: space-between; flex-wrap: wrap; font-size: 13px; }
+  @media (max-width: 1050px) {
+    #traffic-metrics { grid-template-columns: 1fr; gap: 16px; }
+    #traffic-metrics > div:first-child { border: 0; padding: 0; }
+    #traffic-rate svg { max-width: 260px; margin-left: auto; }
+  }
+  @media (max-width: 600px) {
+    #response-counts { display: grid; grid-template-columns: 1fr 1fr; }
+  }
+  #response-counts span { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); }
+  #response-counts strong { color: var(--ink); }
+  #response-counts i { width: 8px; height: 8px; border-radius: 50%; }
   th, .tablewrap.scrolly th { color: var(--ink-2); background: color-mix(in srgb,var(--plane) 70%,var(--surface)); font-weight: 600; }
   td { vertical-align: middle; padding: 10px 12px; }
   td.wrap { word-break: normal; overflow-wrap: anywhere; }
@@ -500,7 +541,7 @@
       <strong>System</strong>
       <a href="#health" title="Health"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21L3 12C-2 4 8 0 12 7c4-7 14-3 9 5zM6 12h3l2-3 2 6 2-3h3"/></svg><span>Health</span></a>
       <a href="#diagnostics" title="Diagnostics"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 9l3 3-3 3M13 15h4"/></svg><span>Diagnostics</span></a>
-      <a hidden href="#server" title="Server Traffic"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1"/></svg><span>Server Traffic</span></a>
+      <a href="#server" title="Server Traffic"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1"/></svg><span>Server Traffic</span></a>
     </nav>
     <div class="utilities">
       <button id="theme" title="Change theme"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18"/></svg><span id="theme-label">Auto</span></button>
@@ -575,6 +616,27 @@
     <div class="tile"><div class="label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 6-6"/></svg>Challenges Solved</div>
       <div class="value" id="t-solved">–</div>
       <div class="sub" id="t-solved-sub">since start</div></div>
+  </div>
+  <div class="chart-card" id="traffic-summary" hidden>
+    <h2><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1"/></svg>
+      Server Traffic <a href="#server">View Details →</a></h2>
+    <span id="traffic-state" class="meta" hidden></span>
+    <div id="traffic-metrics">
+      <div>
+        <div class="meta">Requests per Second</div>
+        <div id="traffic-rate"><strong id="overview-rate"></strong>
+          <svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+            <path id="rate-area" fill="currentColor" opacity=".1"/>
+            <path id="rate-line" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
+          </svg>
+        </div>
+      </div>
+      <div>
+        <div class="meta">HTTP Responses · Since Angie Started</div>
+        <div id="response-bar" aria-hidden="true"></div>
+        <div id="response-counts"></div>
+      </div>
+    </div>
   </div>
   </section>
   <section data-pages="health" hidden>
@@ -661,93 +723,6 @@
         <div class="label"><span>Decisions by reason over time</span>
           <span class="meta" id="chart-reasons-window"></span></div>
         <div class="canvas-wrap"><canvas id="chart-reasons"></canvas></div>
-      </div>
-    </div>
-  </div>
-
-  </section>
-
-  <section data-pages="activity" hidden>
-  <!-- Group 2: counters and histograms, which carry totals but no timestamps.
-       Nothing here can be sliced by the selector above, so they sit apart under
-       a heading that says what period they actually cover. Cards hide
-       individually: the grid closes up around whichever ones have no data. -->
-  <div class="chart-group">
-    <div class="chart-group-head">
-      <span class="title">Totals</span>
-      <span class="meta">counted since daemon start</span>
-      <span class="meta stale-note" id="distributions-stale" role="status" hidden></span>
-    </div>
-    <div class="charts even">
-      <div class="chart-card">
-        <div class="label"><span>Proof-of-work funnel</span>
-          <span class="meta">issued, solved, failed</span></div>
-        <div class="canvas-wrap"><canvas id="chart-funnel"></canvas></div>
-      </div>
-      <div class="chart-card" id="card-solvetime" hidden>
-        <div class="label"><span>Solve-time distribution</span>
-          <span class="meta" id="chart-solvetime-n"></span></div>
-        <div class="canvas-wrap"><canvas id="chart-solvetime"></canvas></div>
-      </div>
-    </div>
-    <!-- Who is paying how much for the proof of work. Two tables rather than
-         charts: both are short, and the numbers are the point. -->
-    <div class="charts even">
-      <div class="chart-card" id="card-solve-domains" hidden>
-        <div class="label"><span>Solve time by domain</span>
-          <span class="meta">client-reported, since daemon start</span></div>
-        <div class="tablewrap">
-          <table>
-            <thead><tr>
-              <th title="Configured domain, or default">Domain</th>
-              <th title="Solves with a reported time, since start">Solves</th>
-              <th title="Mean reported proof time">Mean</th>
-              <th title="Bucket 90% of solves fall within">p90</th>
-            </tr></thead>
-            <tbody id="solve-domains"></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="chart-card" id="card-solve-clients" hidden>
-        <div class="label"><span>Solve time by client</span>
-          <span class="meta" id="chart-solve-clients-n"></span></div>
-        <div class="tablewrap">
-          <table>
-            <thead><tr>
-              <th title="Class guessed from the User-Agent">Client</th>
-              <th title="Sampled solves in this class">Solves</th>
-              <th title="Median reported proof time">Median</th>
-              <th title="Slowest solve in the sample">Slowest</th>
-            </tr></thead>
-            <tbody id="solve-clients"></tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-    <!-- Per-domain gets its own full-width row: a deployment can carry many
-         domains, and one bar per domain needs the horizontal room. -->
-    <div class="charts wide">
-      <div class="chart-card" id="card-domains" hidden>
-        <div class="label"><span>Per-domain traffic</span>
-          <span class="chart-window-tools">
-            <span class="meta" id="chart-domains-n">by action</span>
-            <label class="meta" for="domains-mode">Bars</label>
-            <select id="domains-mode" aria-label="Per-domain bar measure"
-                    title="count: compare domains by volume. share: compare each domain's own action mix, which stays readable when volumes differ by orders of magnitude">
-              <option value="count" selected>count</option>
-              <option value="share">share</option>
-            </select>
-          </span></div>
-        <div class="canvas-scroll">
-          <div class="canvas-wrap"><canvas id="chart-domains"></canvas></div>
-        </div>
-      </div>
-    </div>
-    <div class="charts wide">
-      <div class="chart-card" id="card-anomaly" hidden>
-        <div class="label"><span>Anomaly-score distribution</span>
-          <span class="meta" id="chart-anomaly-n"></span></div>
-        <div class="canvas-wrap"><canvas id="chart-anomaly"></canvas></div>
       </div>
     </div>
   </div>
@@ -980,7 +955,7 @@
       <select id="rank" aria-label="Rank by">
         <option value="countries">Countries</option><option value="ips">IPs</option>
         <option value="reasons">Reasons</option><option value="paths">Paths</option>
-        <option value="hosts">Hosts</option><option value="user-agents">Clients</option>
+        <option value="hosts">Hosts</option><option value="user-agents">User-Agents</option>
       </select>
     </div>
   <div class="offenders" id="offenders">
@@ -1020,6 +995,93 @@
 
   </div>
   </div>
+  </section>
+
+  <section data-pages="overview activity" hidden>
+  <!-- Group 2: counters and histograms, which carry totals but no timestamps.
+       Nothing here can be sliced by the selector above, so they sit apart under
+       a heading that says what period they actually cover. Cards hide
+       individually: the grid closes up around whichever ones have no data. -->
+  <div class="chart-group">
+    <div class="chart-group-head">
+      <span class="title">Totals</span>
+      <span class="meta">counted since daemon start</span>
+      <span class="meta stale-note" id="distributions-stale" role="status" hidden></span>
+    </div>
+    <div class="charts even">
+      <div class="chart-card">
+        <div class="label"><span>Proof-of-work funnel</span>
+          <span class="meta">issued, solved, failed</span></div>
+        <div class="canvas-wrap"><canvas id="chart-funnel"></canvas></div>
+      </div>
+      <div class="chart-card" id="card-solvetime" hidden>
+        <div class="label"><span>Solve-time distribution</span>
+          <span class="meta" id="chart-solvetime-n"></span></div>
+        <div class="canvas-wrap"><canvas id="chart-solvetime"></canvas></div>
+      </div>
+    </div>
+    <!-- Who is paying how much for the proof of work. Two tables rather than
+         charts: both are short, and the numbers are the point. -->
+    <div class="charts even" data-pages="activity">
+      <div class="chart-card" id="card-solve-domains" hidden>
+        <div class="label"><span>Solve time by domain</span>
+          <span class="meta">client-reported, since daemon start</span></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr>
+              <th title="Configured domain, or default">Domain</th>
+              <th title="Solves with a reported time, since start">Solves</th>
+              <th title="Mean reported proof time">Mean</th>
+              <th title="Bucket 90% of solves fall within">p90</th>
+            </tr></thead>
+            <tbody id="solve-domains"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="chart-card" id="card-solve-clients" hidden>
+        <div class="label"><span>Solve time by client</span>
+          <span class="meta" id="chart-solve-clients-n"></span></div>
+        <div class="tablewrap">
+          <table>
+            <thead><tr>
+              <th title="Class guessed from the User-Agent">Client</th>
+              <th title="Sampled solves in this class">Solves</th>
+              <th title="Median reported proof time">Median</th>
+              <th title="Slowest solve in the sample">Slowest</th>
+            </tr></thead>
+            <tbody id="solve-clients"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <!-- Per-domain gets its own full-width row: a deployment can carry many
+         domains, and one bar per domain needs the horizontal room. -->
+    <div class="charts wide">
+      <div class="chart-card" id="card-domains" hidden>
+        <div class="label"><span>Per-domain traffic</span>
+          <span class="chart-window-tools">
+            <span class="meta" id="chart-domains-n">by action</span>
+            <label class="meta" for="domains-mode">Bars</label>
+            <select id="domains-mode" aria-label="Per-domain bar measure"
+                    title="count: compare domains by volume. share: compare each domain's own action mix, which stays readable when volumes differ by orders of magnitude">
+              <option value="count" selected>count</option>
+              <option value="share">share</option>
+            </select>
+          </span></div>
+        <div class="canvas-scroll">
+          <div class="canvas-wrap"><canvas id="chart-domains"></canvas></div>
+        </div>
+      </div>
+    </div>
+    <div class="charts wide" data-pages="activity">
+      <div class="chart-card" id="card-anomaly" hidden>
+        <div class="label"><span>Anomaly-score distribution</span>
+          <span class="meta" id="chart-anomaly-n"></span></div>
+        <div class="canvas-wrap"><canvas id="chart-anomaly"></canvas></div>
+      </div>
+    </div>
+  </div>
+
   </section>
 
   <section data-pages="overview" hidden class="preview">
@@ -1070,9 +1132,10 @@
     <div class="empty" id="intel-empty" hidden>No reputation feeds configured.</div>
   </div>
 
-  <section id="crawler-feeds" aria-labelledby="crawler-feeds-heading" hidden>
-    <h3 id="crawler-feeds-heading">Crawler feeds</h3>
-    <div class="tablewrap">
+  <section aria-labelledby="crawler-feeds-heading">
+    <h2 id="crawler-feeds-heading">Crawler Feeds</h2>
+    <div id="crawler-empty" class="empty tablewrap" hidden>No crawler feeds reported by this instance.</div>
+    <div id="crawler-feeds" class="tablewrap" hidden>
       <table>
         <thead><tr><th>Preset</th><th>List status</th><th>Prefixes</th>
                    <th>Loaded from</th><th>Last successful refresh</th><th>Last error</th></tr></thead>
@@ -1084,8 +1147,7 @@
   </section>
 
   <section data-pages="server" hidden>
-  <p id="server-missing" hidden>Server Traffic unavailable.</p>
-  <h2 id="angie-h2" hidden>Server Traffic
+  <h2 id="angie-h2">Server Traffic
     <span class="meta">from Angie's API (includes allowed traffic Guardian never records)</span><a class="help"
       href="https://angieguardian.org/guide/admin#server-traffic-angie-api"
       target="_blank" rel="noopener noreferrer"
@@ -2846,19 +2908,29 @@
   // Every panel below the "Server traffic" heading. All are hidden first and
   // then shown only where Angie actually reported something, so an operator
   // never sees an empty table for a feature they have not configured.
-  const ANGIE_PANELS = ["angie-tiles", "angie-charts", "angie-zone-chart",
+  const ANGIE_PANELS = ["traffic-summary", "angie-tiles", "angie-charts", "angie-zone-chart",
     "angie-table-wrap", "angie-loc-h2", "angie-loc-wrap", "angie-up-h2",
     "angie-up-chart", "angie-up-wrap", "angie-cache-h2", "angie-cache-chart",
     "angie-cache-wrap", "angie-limit-h2", "angie-limit-wrap", "angie-slab-h2",
     "angie-slab-wrap"];
 
   const renderAngie = (data) => {
+    const enabled = data ? data.enabled !== false : !$("traffic-summary").hidden;
+    const available = enabled && !data?.error && Object.keys(data?.server_zones || {}).length > 0;
     lastAngie = data;
-    const h2 = $("angie-h2"), note = $("angie-note");
+    const note = $("angie-note");
     ANGIE_PANELS.forEach((id) => { $(id).hidden = true; });
-    // Not configured (or the fetch failed entirely): hide the whole section.
-    if (!data || data.enabled === false) { h2.hidden = note.hidden = true; return; }
-    h2.hidden = false;
+    $("traffic-summary").hidden = !enabled;
+    $("traffic-state").hidden = available;
+    $("traffic-state").textContent = !data || data.error
+      ? "Traffic data unavailable" : "No server zones reported";
+    $("traffic-metrics").hidden = !available;
+    if (!data || data.enabled === false) {
+      note.hidden = false;
+      note.textContent = data ? "Angie integration is off. Configure admin.angie_api to show server traffic."
+        : "Server traffic could not be refreshed.";
+      return;
+    }
     // Configured but unreachable: show a note, hide the data widgets.
     if (data.error) {
       note.hidden = false;
@@ -2912,7 +2984,7 @@
     const newest = angieHistory.length ? angieHistory[angieHistory.length - 1].t : 0;
     if (zoneStats.length && zoneAt > newest &&
         RESP_CLASSES.some((k) => classRates[k] !== null)) {
-      const point = { t: zoneAt };
+      const point = { t: zoneAt, requests: totalRate };
       for (const k of RESP_CLASSES) point[k] = Math.max(0, classRates[k] || 0);
       angieHistory.push(point);
       if (angieHistory.length > ANGIE_HISTORY) angieHistory.shift();
@@ -2992,6 +3064,34 @@
 
     // --- server-zone charts and table ---
     if (zoneStats.length) {
+      $("overview-rate").textContent = totalRate === null ? "Collecting…" : perSec(totalRate);
+      const samples = angieHistory.slice(-48).filter(p => p.requests !== null);
+      const peak = Math.max(1, ...samples.map(p => p.requests));
+      let line = "";
+      if (samples.length > 1 && totalRate !== null) {
+        const first = samples[0].t;
+        const span = samples[samples.length - 1].t - first;
+        line = "M" + samples.map(p =>
+          (200 * (p.t - first) / span) + "," + (38 - 36 * p.requests / peak)
+        ).join(" L");
+      }
+      $("rate-line").setAttribute("d", line);
+      $("rate-area").setAttribute("d", line ? line + " V40 H0 Z" : "");
+
+      const colors = respColors(themeColors());
+      $("response-bar").replaceChildren(...RESP_CLASSES.map((key, index) => {
+        const segment = el("span");
+        segment.style.flex = String(totals[key]);
+        segment.style.background = colors[index];
+        return segment;
+      }));
+      $("response-counts").replaceChildren(...RESP_CLASSES.map((key, index) => {
+        const item = el("span");
+        const dot = el("i");
+        dot.style.background = colors[index];
+        item.append(dot, key, el("strong", "", count(totals[key])));
+        return item;
+      }));
       $("angie-table-wrap").hidden = false;
       const hasTLS = zoneStats.some((s) => s.ssl);
       $("angie-tls-th").hidden = !hasTLS;
@@ -3433,9 +3533,8 @@
     rank.options[0].disabled = $("off-countries-wrap").hidden;
     if (rank.selectedOptions[0].disabled) rank.value = "ips";
     for (const table of $("offenders").children) {
-      const body = table.querySelector("#off-" + rank.value);
-      table.classList.toggle("selected", !!body);
-      if (!body) continue;
+      const body = table.querySelector("tbody");
+      table.classList.toggle("selected", body.id === "off-" + rank.value);
       const peak = Math.max(1, ...Array.from(body.rows, tr => Number(tr.lastChild.textContent)));
       for (const tr of body.rows) {
         const share = 100 * Number(tr.lastChild.textContent) / peak;
@@ -4308,10 +4407,8 @@
     renderOffenders(offenders);
     if (offenders) selectRanking();
 
-    // Server traffic from Angie's API; null/disabled hides the section.
+    // Keep configured server traffic discoverable across failed refreshes.
     renderAngie(angie);
-    document.querySelector('#rail a[href="#server"]').hidden = $("angie-h2").hidden;
-    $("server-missing").hidden = !$("angie-h2").hidden;
 
     // Recent decisions (rendered through the active filters).
     lastDecisions = decisions.decisions;
@@ -4367,6 +4464,7 @@
     }));
     $("intel-empty").hidden = feeds.length > 0;
     renderCrawlerFeeds(src.crawler_sources || []);
+    $("crawler-empty").hidden = !$("crawler-feeds").hidden;
 
     // Charts consume the compact ring feed + lastChallenges set above.
     renderCharts();
