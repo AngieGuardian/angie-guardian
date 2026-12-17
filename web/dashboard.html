@@ -40,7 +40,7 @@
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --plane: #0b1016; --surface: #151d27;
+      --plane: #0b1016; --surface: #151d27; --rail-bg: #080f18; --rail-edge: #38485b;
       --ink: #ffffff; --ink-2: #c1cddd; --muted: #a1aec0; --accent: #42d9a8; --amber-text: #f5b54b; color-scheme: dark;
     --critical: #ff686f; --warning: #f5b54b; --good: #34d399; --critical-deep: #ff8585;
       --grid: #283442; --border: rgba(255,255,255,0.10);
@@ -49,7 +49,7 @@
   /* Manual override (the Theme button): data-theme on :root beats the
      media-query default in both directions. */
   :root[data-theme="dark"] {
-    --plane: #0b1016; --surface: #151d27;
+    --plane: #0b1016; --surface: #151d27; --rail-bg: #080f18; --rail-edge: #38485b;
     --ink: #ffffff; --ink-2: #c1cddd; --muted: #a1aec0; --accent: #42d9a8; --amber-text: #f5b54b; color-scheme: dark;
     --critical: #ff686f; --warning: #f5b54b; --good: #34d399; --critical-deep: #ff8585;
     --grid: #283442; --border: rgba(255,255,255,0.10);
@@ -319,20 +319,24 @@
   /* Application shell */
   #app { --rail: 218px; --pad: clamp(16px,2vw,36px); --tint: color-mix(in srgb,var(--accent) 11%,var(--surface));
     margin: 0 0 0 var(--rail); padding: 0 var(--pad) 48px; max-width: none; }
-  #rail { position: fixed; inset: 0 auto 0 0; width: var(--rail); background: var(--surface);
-    border-right: 1px solid var(--grid); padding: 0 14px 18px; display: flex; flex-direction: column;
+  #rail { position: fixed; inset: 0 auto 0 0; width: var(--rail); background: var(--rail-bg, var(--surface));
+    border-right: 1px solid var(--rail-edge, var(--grid)); padding: 0 14px 18px; display: flex; flex-direction: column;
     overflow-y: auto; z-index: 8; }
   #rail h1 { font-size: 21px; letter-spacing: -.6px; min-height: 72px; padding-left: 10px; }
   #rail .logo { width: 30px; height: 30px; }
-  nav strong { display: block; margin: 24px 12px 9px; color: var(--muted);
+  nav strong { display: block; margin: 24px 12px 9px; color: var(--ink-2);
     font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
   nav a, .tile .label { display: flex; align-items: center; gap: 11px; font-weight: 500; }
-  nav a { border-radius: 8px; padding: 10px 12px; color: var(--ink-2); text-decoration: none; margin-bottom: 3px; }
-  nav a:hover, tbody tr:hover { background: var(--plane); }
-  nav a[aria-current] { background: var(--tint); color: var(--accent); font-weight: 650; }
+  nav a { border-radius: 8px; padding: 10px 12px; color: var(--ink); text-decoration: none; margin-bottom: 3px; }
+  nav a:hover { background: var(--grid); }
+  tbody tr:hover { background: var(--plane); }
+  nav a[aria-current] { box-shadow: inset 3px 0 var(--accent); background: var(--tint); color: var(--accent); font-weight: 650; }
   .icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75;
     stroke-linejoin: round; stroke-linecap: round; flex: none; }
   .utilities { display: grid; gap: 8px; padding-top: 24px; margin-top: auto; }
+  .utilities button, #pause, #reload, .action-icon { display: inline-flex; gap: 8px; align-items: center; justify-content: center; }
+  .utilities button { justify-content: flex-start; padding: 10px 12px; border-color: var(--rail-edge, var(--grid)); }
+  #pause .icon, #reload .icon, .action-icon .icon { width: 16px; height: 16px; }
   #shade { display: none; }
   header { position: sticky; top: 0; z-index: 5; min-height: 72px; padding: 12px var(--pad);
     margin: 0 calc(-1 * var(--pad)) 24px; background: var(--surface); border-bottom: 1px solid var(--grid); }
@@ -430,10 +434,7 @@
     #app.compact { --rail: 76px; }
     .compact #rail span,.compact #rail strong { display: none; }
     .compact nav a { justify-content: center; margin: 6px 0; }
-    .compact .utilities button { font-size: 0; padding: 11px; }
-    .compact .utilities button::after { font-size: 18px; }
-    .compact #theme::after { content: "◐"; }
-    .compact #logout::after { content: "⇥"; }
+    .compact .utilities button { justify-content: center; padding: 11px; }
   }
   @media (max-width: 1220px) {
     #mix { gap: 8px; padding-top: 12px; }
@@ -502,8 +503,8 @@
       <a hidden href="#server" title="Server Traffic"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1"/></svg><span>Server Traffic</span></a>
     </nav>
     <div class="utilities">
-      <button id="theme" title="Change theme">Theme: auto</button>
-      <button id="logout" title="Forget Token">Forget Token</button>
+      <button id="theme" title="Change theme"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18"/></svg><span id="theme-label">Auto</span></button>
+      <button id="logout" title="Log out"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg><span>Log out</span></button>
     </div>
   </aside>
   <button id="shade" aria-label="Close navigation" tabindex="-1"></button>
@@ -520,10 +521,10 @@
       <option value="60000">Refresh: 60s</option>
       <option value="0">Refresh: off</option>
     </select>
-    <button id="pause">Pause</button>
+    <button id="pause"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg><span id="pause-label">Pause</span></button>
     <!-- Embedded servers can omit reload support. -->
     <button id="reload" hidden
-            title="Re-read guardian.yaml and apply it, after checking what a reload would actually change">Reload Config</button>
+            title="Re-read guardian.yaml and apply it, after checking what a reload would actually change"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span>Reload Config</span></button>
   </header>
 
   <div id="attack-banner" role="status" hidden
@@ -787,7 +788,7 @@
     <input id="block-ttl" placeholder="TTL (24h)" size="8"
            title="Accepts s, m, h, d, w, mon, y (e.g. 30m, 12h, 30d, 1y). Default 24h.">
     <input id="block-reason" placeholder="reason" size="16" maxlength="200">
-    <button type="submit">Block IP</button>
+    <button type="submit" class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block IP</button>
     <span class="err" id="block-err"></span>
   </form>
   <div class="toolbar">
@@ -827,8 +828,8 @@
       aria-label="Documentation: IP lookup">i</a></h2>
   <form id="lookup-form" class="toolbar">
     <input id="lookup-ip" aria-label="IP address or request ID" placeholder="IP address or request ID" size="24" autocomplete="off">
-    <button type="submit">Look up</button>
-    <button type="button" id="lookup-clear" hidden>Clear</button>
+    <button type="submit" class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Look up</button>
+    <button type="button" id="lookup-clear" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Clear</button>
     <span class="err" id="lookup-err"></span>
   </form>
   <div id="request-card" aria-live="polite" hidden></div>
@@ -837,7 +838,7 @@
       <strong id="lu-ip"></strong>
       <span id="lu-block-chip"></span>
       <span class="meta" id="lu-block-detail"></span>
-      <button type="button" id="lu-unblock" hidden>Unblock</button>
+      <button type="button" id="lu-unblock" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0M12 14v3"/></svg>Unblock</button>
       <label class="opt reset-backoff-opt" id="lu-reset-backoff-opt" hidden
              title="Also clear the 24h repeat-offender counter, so a later block starts at the base TTL instead of a doubled one. The counters that caused this block are always cleared.">
         <input type="checkbox" class="reset-backoff" id="lu-reset-backoff" checked>
@@ -846,7 +847,7 @@
       <input id="lu-block-ttl" placeholder="TTL (24h)" size="8"
              title="Accepts s, m, h, d, w, mon, y (e.g. 30m, 12h, 30d, 1y). Default 24h." hidden>
       <input id="lu-block-reason" placeholder="reason" size="14" maxlength="200" hidden>
-      <button type="button" id="lu-block" hidden>Block</button>
+      <button type="button" id="lu-block" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block</button>
       <span class="err" id="lu-err"></span>
     </div>
     <div class="meta" id="lu-intel"></div>
@@ -3673,7 +3674,8 @@
 
     const bt = $("blocks");
     bt.replaceChildren(...pageRows.map((b) => {
-      const btn = el("button", null, "Unblock");
+      const btn = el("button", "action-icon", "Unblock");
+      btn.prepend($("lu-unblock").querySelector("svg").cloneNode(true));
       btn.addEventListener("click", async () => {
         let res;
         try {
@@ -4585,7 +4587,8 @@
   });
   $("pause").addEventListener("click", (e) => {
     paused = !paused;
-    e.target.textContent = paused ? "Resume" : "Pause";
+    $("pause-label").textContent = paused ? "Resume" : "Pause";
+    e.currentTarget.querySelector("path").setAttribute("d", paused ? "M6 4l13 8-13 8z" : "M7 5v14M17 5v14");
   });
   // Refresh-interval selector: persist and re-arm the timer. "off" (0) stops
   // auto-refresh; the tick still runs once on selecting a live interval.
@@ -4856,8 +4859,15 @@
       delete document.documentElement.dataset.theme;
       mode = "auto";
     }
-    $("theme").textContent = "Theme: " + mode;
-    $("theme").title = "Theme: " + mode;
+    const label = mode[0].toUpperCase() + mode.slice(1);
+    $("theme-label").textContent = label;
+    $("theme").setAttribute("aria-label", "Change theme, current mode: " + label);
+    const icons = {
+      auto: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 3v18",
+      dark: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
+      light: "M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+    };
+    $("theme").querySelector("path").setAttribute("d", icons[mode]);
     recolorCharts();
   };
   // Re-read CSS colors and repaint every live chart (theme changed, no new data).
