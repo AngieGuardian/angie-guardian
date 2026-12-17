@@ -6,26 +6,24 @@ Protect websites and APIs from automated abuse before it reaches your applicatio
 Guardian runs alongside Angie and lets you set a different policy for each site.
 Challenge suspicious browsers, block repeat offenders, and let verified crawlers through.
 
-[Get started](https://angieguardian.org/guide/getting-started) ·
-[Explore the dashboard](https://angieguardian.org/guide/admin) ·
-[Download a release](https://github.com/AngieGuardian/angie-guardian/releases)
+[🚀 Get started](https://angieguardian.org/guide/getting-started) &nbsp;&nbsp; [📊 Explore the dashboard](https://angieguardian.org/guide/admin) &nbsp;&nbsp; [📦 Download a release](https://github.com/AngieGuardian/angie-guardian/releases)
 
 ![Guardian Overview showing active blocks, request rates, HTTP responses and recent firewall decisions](docs/public/dashboard.png)
 
 ## Features
 
-- **Web Application Firewall (WAF)** — Hot-reloadable literal and RE2 rules.
-- **Proof of Work** — Adaptive SHA-256 and memory-hard Argon2id challenges.
-- **DDoS Mitigation** — Automatic attack mode and behavioural IP blocking.
-- **Replay Protection** — Single-use challenges bound to the client IP and domain.
-- **Bot Verification** — DNS checks and published crawler IP ranges.
-- **IP Intelligence** — GeoIP, ASN filtering and reputation feeds.
-- **Anomaly Detection** — Offline training and real-time request scoring.
-- **Built-in Dashboard** — Live graphs, attack maps and request tracing.
-- **Observability** — Prometheus metrics, Grafana and alerting rules.
-- **Flexible Storage** — Memory, Pebble, BuntDB, Redis and Valkey.
-- **Multi-domain Support** — Independent policies per virtual host.
-- **WebAssembly** — Optional in-process, stateless WAF module.
+- **Web Application Firewall (WAF)** - Hot-reloadable literal and RE2 rules.
+- **Proof of Work** - Adaptive SHA-256 and memory-hard Argon2id challenges.
+- **DDoS Mitigation** - Automatic attack mode and behavioural IP blocking.
+- **Replay Protection** - Single-use challenges bound to the client IP and domain.
+- **Bot Verification** - DNS checks and published crawler IP ranges.
+- **IP Intelligence** - GeoIP, ASN filtering and reputation feeds.
+- **Anomaly Detection** - Offline training and real-time request scoring.
+- **Built-in Dashboard** - Live graphs, attack maps and request tracing.
+- **Observability** - Prometheus metrics, Grafana and alerting rules.
+- **Flexible Storage** - Memory, Pebble, BuntDB, Redis and Valkey.
+- **Multi-domain Support** - Independent policies per virtual host.
+- **WebAssembly** - Optional in-process, stateless WAF module.
 
 ## Quick Start
 
@@ -50,10 +48,10 @@ Linux packages are available for amd64 and arm64.
 Angie sends Guardian a lightweight internal authorization request without the
 request body. Guardian evaluates the site's policy and returns a decision.
 
-- **Allow** — Angie continues to your existing static file, FastCGI or proxy handler.
-- **Challenge** — the browser solves a single-use puzzle bound to the domain and
+- **Allow** - Angie continues to your existing static file, FastCGI or proxy handler.
+- **Challenge** - the browser solves a single-use puzzle bound to the domain and
   client IP. Guardian verifies the solution and issues an Ed25519-signed pass.
-- **Deny** — Angie rejects the request before it reaches the application.
+- **Deny** - Angie rejects the request before it reaches the application.
 
 A valid pass still goes through WAF deny and block rules.
 
