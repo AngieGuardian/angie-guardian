@@ -84,7 +84,8 @@
   box-shadow: var(--vp-shadow-3);
 }
 
-.dashboard-preview-image img {
+.dashboard-preview .dashboard-preview-image img {
+  margin: 0;
   display: block;
   width: 100%;
   height: auto;
