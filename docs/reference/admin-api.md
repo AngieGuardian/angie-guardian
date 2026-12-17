@@ -403,6 +403,7 @@ System health card.
 
 ```json
 "health":{
+  "pow_enabled":true,"attack_mode_enabled":true,
   "store":{"probed":true,"up":false,"backend":"redis","latency_ms":100.7,
            "checked_at":"2026-07-21T20:14:03Z",
            "error":"dial tcp 127.0.0.1:6379: connection refused"},
@@ -415,6 +416,10 @@ System health card.
                  "sinks":[{"name":"nftables","healthy":false,"last_error":"..."}]}
 }
 ```
+
+`pow_enabled` is true if any default, domain or path policy enables proof
+of work. `attack_mode_enabled` reports whether automatic detection is on.
+A manual override can still raise the attack level when detection is off.
 
 `store_ops`, `shed` and `pow_fallback` are **process-lifetime** counters: they
 say what has happened since guardiand started, not what is happening now. One
@@ -786,6 +791,11 @@ If the config or a local file fails validation, the response is `422`
 with the details in `error`.
 
 ## Dashboard
+
+### `GET /`
+
+With `admin.dashboard: true`, the admin listener returns `302 Found` with
+`Location: /admin/dashboard` over HTTP or HTTPS. Otherwise it returns `404`.
 
 ### `GET /admin/dashboard`
 

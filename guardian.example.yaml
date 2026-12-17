@@ -49,7 +49,7 @@ admin:
   # neither, loopback gets a fresh token on each start.
   token: ""                   # or set the ADMIN_TOKEN env var
   token_file: /var/lib/guardian/admin.token   # generated service state
-  # Token-protected dashboard at GET /admin/dashboard; read token_file to log in.
+  # Open / on the admin listener to reach /admin/dashboard. Sign in with the token from token_file.
   dashboard: true
   # Authenticated, on-demand goroutine profile downloads (runs a GC cycle).
   # Start-time only; keep disabled except when diagnostics are wanted.

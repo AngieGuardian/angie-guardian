@@ -941,6 +941,9 @@ Set `admin.dashboard: true`, start guardiand, and open the URL it prints:
 INFO admin dashboard ready url=http://127.0.0.1:8072/admin/dashboard
 ```
 
+You can also open the admin listener at `/` (for example,
+`http://127.0.0.1:8072/`). It redirects to `/admin/dashboard` when enabled.
+
 Enter the token from `admin.token_file` (or your configured secret) into the
 login gate. Configured and persistent bearer credentials are never embedded
 in process logs; the page keeps the token in the tab's sessionStorage.

@@ -6,9 +6,9 @@ IP blocks. Use `guardianctl` for terminal access and the
 
 ## The reporting dashboard
 
-Set `admin.dashboard: true` and open
-`http://127.0.0.1:8072/admin/dashboard` on the Guardian host. The page uses
-`admin.listen`, which is separate from the authorization listener.
+Set `admin.dashboard: true` and open `http://127.0.0.1:8072/` on the Guardian
+host. The admin listener (`admin.listen`) redirects you to `/admin/dashboard`.
+The authorization listener is separate.
 Sign in with your admin token. On a standard install, it is in
 `/var/lib/guardian/admin.token`. The browser keeps it in the current tab's
 session. See [Admin API access](#admin-api-access) for remote access.
@@ -24,6 +24,11 @@ totals, use [Prometheus and Grafana](/guide/production#prometheus-grafana).
 Open **Health** to check store latency and errors, load shedding, block
 offload, proof-of-work fallbacks, attack posture and feed health. A red store warning can appear
 while Guardian continues serving traffic in fail-open mode.
+
+Disabled reputation feeds, proof of work and automatic attack detection
+count as **Healthy**. Their cards show **Disabled**. If all active checks
+pass, the summary reads **All Systems Operational**. You may briefly see
+**Observing** while Guardian collects a second sample after opening the page.
 
 Use **Domains** to check which policies are active, **Anomaly baselines** to
 check model coverage on **Health**, and **Intelligence** for GeoIP databases
