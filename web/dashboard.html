@@ -21,9 +21,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23239a70' d='M50 4 88 18v29c0 24-15 41-38 49C27 88 12 71 12 47V18z'/%3E%3Cpath fill='%23beebdd' d='M50 17 76 27v20c0 16-9 28-26 36-17-8-26-20-26-36V27z'/%3E%3C/svg%3E">
 <style>
   :root {
-    --plane: #f9f9f7; --surface: #fcfcfb;
-    --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
-    --grid: #e1e0d9; --border: rgba(11,11,11,0.10);
+    --plane: #f5f7fa; --surface: #ffffff;
+    --ink: #17212b; --ink-2: #405168; --muted: #586b80; --accent: #047857; --amber-text: #985000; color-scheme: light;
+    --grid: #e1e6ed; --border: rgba(11,11,11,0.10);
     --critical: #d03b3b; --warning: #fab219; --good: #249828;
     /* Deeper red reserved for a hard failure state (store down). */
     --critical-deep: #a11a1a;
@@ -40,22 +40,24 @@
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --plane: #0d0d0d; --surface: #1a1a19;
-      --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
-      --grid: #2c2c2a; --border: rgba(255,255,255,0.10);
+      --plane: #0b1016; --surface: #151d27;
+      --ink: #ffffff; --ink-2: #c1cddd; --muted: #a1aec0; --accent: #42d9a8; --amber-text: #f5b54b; color-scheme: dark;
+    --critical: #ff686f; --warning: #f5b54b; --good: #34d399; --critical-deep: #ff8585;
+      --grid: #283442; --border: rgba(255,255,255,0.10);
     }
   }
   /* Manual override (the Theme button): data-theme on :root beats the
      media-query default in both directions. */
   :root[data-theme="dark"] {
-    --plane: #0d0d0d; --surface: #1a1a19;
-    --ink: #ffffff; --ink-2: #c3c2b7; --muted: #898781;
-    --grid: #2c2c2a; --border: rgba(255,255,255,0.10);
+    --plane: #0b1016; --surface: #151d27;
+    --ink: #ffffff; --ink-2: #c1cddd; --muted: #a1aec0; --accent: #42d9a8; --amber-text: #f5b54b; color-scheme: dark;
+    --critical: #ff686f; --warning: #f5b54b; --good: #34d399; --critical-deep: #ff8585;
+    --grid: #283442; --border: rgba(255,255,255,0.10);
   }
   :root[data-theme="light"] {
-    --plane: #f9f9f7; --surface: #fcfcfb;
-    --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
-    --grid: #e1e0d9; --border: rgba(11,11,11,0.10);
+    --plane: #f5f7fa; --surface: #ffffff;
+    --ink: #17212b; --ink-2: #405168; --muted: #586b80; --accent: #047857; --amber-text: #985000; color-scheme: light;
+    --grid: #e1e6ed; --border: rgba(11,11,11,0.10);
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--plane); color: var(--ink);
@@ -166,12 +168,7 @@
   #geomap-unmapped { margin-top: 0.6rem; padding-top: 0.55rem;
                      border-top: 1px solid var(--border); }
 
-  /* Top-offenders: two rows of three compact ranked-list tables on desktop,
-     collapsing for narrower operator screens. */
-  .offenders { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-               gap: 0.75rem; }
-  @media (max-width: 64rem) { .offenders { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  @media (max-width: 42rem) { .offenders { grid-template-columns: minmax(0, 1fr); } }
+  /* Ranked lists share one panel. */
   .offenders td.hits { text-align: right; font-variant-numeric: tabular-nums; }
   /* A locality resolved only to a 200km+ circle: shown, but not as fact. */
   td.coarse { color: var(--ink-2); font-style: italic; }
@@ -319,6 +316,156 @@
                 padding: 0.45rem 0.6rem; margin: 0.75rem 0; }
   #gate .err { color: var(--critical); font-size: 0.8rem; min-height: 1.2em; }
   [hidden] { display: none !important; }
+  /* Application shell */
+  #app { --rail: 218px; --pad: clamp(16px,2vw,36px); --tint: color-mix(in srgb,var(--accent) 11%,var(--surface));
+    margin: 0 0 0 var(--rail); padding: 0 var(--pad) 48px; max-width: none; }
+  #rail { position: fixed; inset: 0 auto 0 0; width: var(--rail); background: var(--surface);
+    border-right: 1px solid var(--grid); padding: 0 14px 18px; display: flex; flex-direction: column;
+    overflow-y: auto; z-index: 8; }
+  #rail h1 { font-size: 21px; letter-spacing: -.6px; min-height: 72px; padding-left: 10px; }
+  #rail .logo { width: 30px; height: 30px; }
+  nav strong { display: block; margin: 24px 12px 9px; color: var(--muted);
+    font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
+  nav a, .tile .label { display: flex; align-items: center; gap: 11px; font-weight: 500; }
+  nav a { border-radius: 8px; padding: 10px 12px; color: var(--ink-2); text-decoration: none; margin-bottom: 3px; }
+  nav a:hover, tbody tr:hover { background: var(--plane); }
+  nav a[aria-current] { background: var(--tint); color: var(--accent); font-weight: 650; }
+  .icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75;
+    stroke-linejoin: round; stroke-linecap: round; flex: none; }
+  .utilities { display: grid; gap: 8px; padding-top: 24px; margin-top: auto; }
+  #shade { display: none; }
+  header { position: sticky; top: 0; z-index: 5; min-height: 72px; padding: 12px var(--pad);
+    margin: 0 calc(-1 * var(--pad)) 24px; background: var(--surface); border-bottom: 1px solid var(--grid); }
+  #menu { padding: 7px; display: flex; }
+  #page-title { font-size: 23px; letter-spacing: -.6px; margin-right: auto; outline: none; }
+  #health-link { color: var(--accent); background: var(--tint); font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; border-radius: 20px; padding: 5px 11px; text-decoration: none; }
+  #health-link::before,.legend i { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-right: 7px; }
+  #health-link.attention { color: var(--ink); background: color-mix(in srgb,var(--warning) 24%,var(--surface)); }
+  #health-link.attention::before { background: var(--warning); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  h2, .chart-group-head .title { text-transform: none; letter-spacing: -.015em; color: var(--ink); }
+  h2 { font-size: 18px; margin: 22px 0 12px; scroll-margin-top: 100px; }
+  h2 .meta { font-weight: 400; letter-spacing: normal; }
+  button, header select, #rank, .toolbar input:not([type=checkbox]), .toolbar select, .chart-window-tools select {
+    background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+    font: inherit; font-size: 13px; border-radius: 7px; padding: 7px 11px; max-width: 100%; }
+  button:hover:not(:disabled) { background: var(--tint); border-color: var(--accent); }
+  form.toolbar button[type=submit], #f-add, #diagnostics-capture:enabled { background: #047857; color: white; font-weight: 600; }
+  #block-form,#lookup-form,.diagnostics-card,#traffic-observer { padding: 20px; background: var(--surface); border: 1px solid var(--grid); border-radius: 12px; }
+  #lookup-ip,#f-text { flex: 1; min-width: 180px; }
+  .tablewrap,.tile,.chart-card { border: 1px solid var(--grid); border-radius: 12px; box-shadow: 0 2px 4px #07192805; }
+  .tile,.chart-card { padding: 18px 20px; }
+  .tiles { gap: 16px; }
+  [data-pages="overview"] .tiles { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .tile { min-width: 0; overflow-wrap: anywhere; }
+  .tile .label { font-size: 14px; }
+  .tile .icon { margin-left: auto; order: 2; color: var(--accent); background: color-mix(in srgb,currentColor 11%,transparent);
+    padding: 7px; width: 32px; height: 32px; border-radius: 9px; }
+  .tile:first-child .icon { color: #7889ee; }
+  .tile:nth-child(2) .icon { color: var(--critical); }
+  .tile:nth-child(3) .icon { color: #dc9213; }
+  .tile .value { font-size: 32px; line-height: 1.2; letter-spacing: -.03em; }
+  .tile .sub { margin-top: 6px; }
+  .chart-group + .chart-group, [data-pages="activity"] .chart-group { margin-top: 20px; }
+  .geography:has(#geomap-card[hidden]) .rankings { min-height: 120px; }
+  .rankings .tablewrap td:first-child { padding-bottom: 12px; }
+  .chart-card .label { font-size: 16px; font-weight: 600; color: var(--ink); gap: 8px; flex-wrap: wrap; }
+  .chart-card .meta { font-weight: 400; font-size: 12px; }
+  .chart-group-head { border: 0; padding: 0; align-items: center; margin-top: 20px; }
+  .chart-group-head h2 { margin: 0; }
+  #health-link.observing { color: var(--ink-2); background: var(--plane); }
+  #app .tiles { margin-top: 0; }
+  #app .tile .sub { font-size: 13px; }
+  #app .tile .label { font-weight: 600; }
+  #app .chart-group-head .chart-window-tools select { padding: 6px 12px; }
+  #app .chart-group-head .meta { font-size: 13px; }
+  #app .chart-group-head .title { font-size: 18px; }
+  #detail .meta { margin-top: 4px; }
+  #latest td:first-child, #decisions td:first-child { font-variant-numeric: tabular-nums; }
+  .tablewrap td.slow { color: var(--amber-text); }
+  .rankings:has(#offenders[hidden]) #rank { display: none; }
+
+  .split { display: grid; grid-template-columns: minmax(0,1.9fr) minmax(320px,1fr); gap: 16px; margin: 12px 0 18px; }
+  .split > .charts, .split #geomap-card { margin: 0; }
+  .split:has(#geomap-card[hidden]) { grid-template-columns: 1fr; }
+  .charts,.chart-card { min-width: 0; }
+  #mix { display: flex; gap: 20px; align-items: center; justify-content: space-evenly; min-height: 220px; flex-wrap: wrap; }
+  .ring { position: relative; width: 136px; aspect-ratio: 1; border-radius: 50%; display: grid; place-content: center; text-align: center; }
+  .ring::before { content: ""; position: absolute; inset: 15px; background: var(--surface); border-radius: 50%; }
+  .ring > * { position: relative; }
+  .ring strong { font-size: 23px; }
+  .ring small { color: var(--muted); }
+  .legend { min-width: 148px; }
+  .legend div { display: flex; align-items: center; padding: 7px 0; font-size: 13px; }
+  .legend strong { margin-left: auto; font-variant-numeric: tabular-nums; }
+  #offenders { display: block; margin-top: 12px; }
+  #offenders > :not(.selected) { display: none; }
+  #offenders .tablewrap { border: 0; border-radius: 0; max-height: 320px; box-shadow: none; }
+  #offenders td:first-child { background: linear-gradient(var(--accent),var(--accent)) left bottom / var(--share) 4px no-repeat; }
+  #offenders td.hits { font-weight: 600; }
+  #offenders th:last-child { text-align: right; }
+  .preview h2 a { float: right; color: var(--accent); font-size: 14px; text-decoration: none; }
+  th, .tablewrap.scrolly th { color: var(--ink-2); background: color-mix(in srgb,var(--plane) 70%,var(--surface)); font-weight: 600; }
+  td { vertical-align: middle; padding: 10px 12px; }
+  td.wrap { word-break: normal; overflow-wrap: anywhere; }
+  .tablewrap:has(#decisions) { max-height: max(360px, calc(100dvh - 230px)); min-height: 200px; overflow: auto; }
+  .tablewrap:has(#decisions) th { position: sticky; top: 0; z-index: 1; }
+  :is(#decisions,#latest) tr { cursor: pointer; }
+  :is(#decisions,#latest) td { white-space: nowrap; overflow: hidden; max-width: 16rem; text-overflow: ellipsis; }
+  #decisions td:nth-last-child(2),
+  #decisions td:has(.request-link) .meta { display: none; }
+  .tablewrap:has(#decisions) th:nth-last-child(2) { display: none; }
+  #decisions td.geo-detail, #dec-geo { display: none; }
+  .inspect { color: var(--accent); padding: 4px 10px; }
+  #inspector { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(460px,100%); max-width: none;
+    color: var(--ink); background: var(--surface); border: 0; padding: 24px; overflow-wrap: anywhere; }
+  #inspector::backdrop { background: #05132266; }
+  #inspector form { float: right; }
+  #inspector h2 { margin-top: 0; }
+  #detail h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 18px 0 5px; }
+  #detail button { margin: 16px 8px 0 0; }
+  #detail a { color: var(--accent); }
+  @media (min-width: 901px) {
+    #app.compact { --rail: 76px; }
+    .compact #rail span,.compact #rail strong { display: none; }
+    .compact nav a { justify-content: center; margin: 6px 0; }
+    .compact .utilities button { font-size: 0; padding: 11px; }
+    .compact .utilities button::after { font-size: 18px; }
+    .compact #theme::after { content: "◐"; }
+    .compact #logout::after { content: "⇥"; }
+  }
+  @media (max-width: 1220px) {
+    #mix { gap: 8px; padding-top: 12px; }
+    #refreshed { flex-basis: 100%; order: 4; }
+    .tile,.chart-card { padding: 14px; }
+    .tile .label { font-size: 13px; }
+  }
+  @media (max-width: 900px) {
+    #app { margin: 0; }
+    #app:not(.open) #rail { display: none; }
+    .open #shade { display: block; position: fixed; inset: 0; background: #05132266; z-index: 7; border: 0; border-radius: 0; }
+    [data-pages="overview"] .tiles { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+    .split { grid-template-columns: minmax(0,1fr); }
+    #mix { min-height: 0; }
+  }
+  @media (max-width: 720px) {
+    header { gap: 6px; margin-bottom: 14px; }
+    #page-title { font-size: 18px; }
+    #refreshed { order: 0; }
+    .charts.even { grid-template-columns: minmax(0,1fr); }
+    .tile .icon { display: none; }
+    .tile .value { font-size: 26px; }
+    .tile .label { font-size: 12px; }
+    .tablewrap:has(#decisions) thead,#latest thead { display: none; }
+    :is(#latest,.tablewrap:has(#decisions)) :is(table,tbody) { display: block; }
+    #latest tbody tr,#decisions tr { display: grid; grid-template-columns: 1fr 1fr auto;
+      gap: 6px; padding: 12px; border-bottom: 1px solid var(--grid); align-items: center; }
+    :is(#latest,#decisions) td { padding: 0; border: 0; min-width: 0; max-width: none; }
+    :is(#latest,#decisions) td:last-child { grid-column: 3; grid-row: 1; }
+    :is(#latest,#decisions) td:nth-last-child(3) { grid-column: span 2; }
+  }
+
 </style>
 </head>
 <body>
@@ -336,8 +483,34 @@
 </div>
 
 <main id="app" hidden>
+  <aside id="rail">
+    <h1><svg class="logo" viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg1"><stop style="stop-color:#3cc89e" offset="0"/><stop style="stop-color:#239a70" offset="0.9855147"/></linearGradient><linearGradient xlink:href="#lg1" id="lg2" x1="705.46222" y1="309.95483" x2="1323.8979" y2="1698.9841" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.0556706,0,0,1.0556706,-56.487822,-55.919401)" xmlns:xlink="http://www.w3.org/1999/xlink"/></defs><path d="m 1783.3295,40.874597 -213.5229,-9.976302 c -218.1729,0 -892.07648,0.108647 -1110.24935,0.108647 l -213.53509,9.98836 C 231.50475,125.23777 183.411,484.82927 236.4083,897.6717 c 53.56488,417.1301 212.89492,921.7273 778.4366,1080.3689 v -0.2174 c 565.2761,-158.7261 724.5578,-663.2147 778.0984,-1080.26015 53.0094,-412.8425 4.9158,-772.44603 -9.6138,-856.688498" style="fill:url(#lg2);fill-rule:nonzero;stroke:none"/><path d="m 1483.7942,876.37866 c -35.417,281.09314 -86.8873,561.00964 -458.6686,669.77044 C 653.34422,1437.3883 596.70846,1168.7544 561.30476,887.65959 526.12697,608.35847 546.92264,399.18802 556.55464,342.19242 l 92.34195,-9.41001 c 144.85971,0 592.14771,-0.0816 736.99601,-0.0816 l 89.6375,7.60518 c 9.632,57.00724 42.4282,257.92391 7.2408,537.23838 m 87.8559,-621.25219 -186.3844,-12.35624 c -159.4283,0 -577.55618,0.0815 -736.99598,0.0815 l -186.38434,12.35633 c 0,0 -46.53006,311.56243 -6.60118,629.20943 23.52335,187.2862 63.13074,345.0976 141.64516,469.0814 98.94957,156.3018 238.95306,277.9454 419.66594,324.1877 180.7017,-46.2423 321.0611,-167.9677 420.0221,-324.2698 78.5145,-123.9837 124.1836,-281.8067 147.7184,-469.06947 39.9173,-317.65872 -12.6857,-629.22123 -12.6857,-629.22123" style="fill:#beebdd;fill-rule:nonzero;stroke:none"/></svg><span>Guardian</span></h1>
+    <nav aria-label="Dashboard">
+      <strong>Monitoring</strong>
+      <a href="#overview" title="Overview"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Overview</span></a>
+      <a href="#activity" title="Activity"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span>Activity</span></a>
+      <a href="#decisions" title="Decisions"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.3M3 12h.3M3 19h.3"/></svg><span>Decisions</span></a>
+      <a href="#offenders" title="Top Offenders"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3q-8 9 0 18 8-9 0-18"/></svg><span>Top Offenders</span></a>
+      <strong>Protection</strong>
+      <a href="#blocks" title="Active Blocks"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg><span>Active Blocks</span></a>
+      <a href="#lookup" title="IP Lookup"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><span>IP Lookup</span></a>
+      <a href="#domains" title="Domains"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 9h18M6 6.5h.1M9 6.5h.1"/></svg><span>Domains</span></a>
+      <a href="#intelligence" title="Intelligence"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5"/></svg><span>Intelligence</span></a>
+      <strong>System</strong>
+      <a href="#health" title="Health"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21L3 12C-2 4 8 0 12 7c4-7 14-3 9 5zM6 12h3l2-3 2 6 2-3h3"/></svg><span>Health</span></a>
+      <a href="#diagnostics" title="Diagnostics"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM7 9l3 3-3 3M13 15h4"/></svg><span>Diagnostics</span></a>
+      <a hidden href="#server" title="Server Traffic"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1"/></svg><span>Server Traffic</span></a>
+    </nav>
+    <div class="utilities">
+      <button id="theme" title="Change theme">Theme: auto</button>
+      <button id="logout" title="Forget Token">Forget Token</button>
+    </div>
+  </aside>
+  <button id="shade" aria-label="Close navigation" tabindex="-1"></button>
   <header>
-    <h1><svg class="logo" viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg1"><stop style="stop-color:#3cc89e" offset="0"/><stop style="stop-color:#239a70" offset="0.9855147"/></linearGradient><linearGradient xlink:href="#lg1" id="lg2" x1="705.46222" y1="309.95483" x2="1323.8979" y2="1698.9841" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.0556706,0,0,1.0556706,-56.487822,-55.919401)" xmlns:xlink="http://www.w3.org/1999/xlink"/></defs><path d="m 1783.3295,40.874597 -213.5229,-9.976302 c -218.1729,0 -892.07648,0.108647 -1110.24935,0.108647 l -213.53509,9.98836 C 231.50475,125.23777 183.411,484.82927 236.4083,897.6717 c 53.56488,417.1301 212.89492,921.7273 778.4366,1080.3689 v -0.2174 c 565.2761,-158.7261 724.5578,-663.2147 778.0984,-1080.26015 53.0094,-412.8425 4.9158,-772.44603 -9.6138,-856.688498" style="fill:url(#lg2);fill-rule:nonzero;stroke:none"/><path d="m 1483.7942,876.37866 c -35.417,281.09314 -86.8873,561.00964 -458.6686,669.77044 C 653.34422,1437.3883 596.70846,1168.7544 561.30476,887.65959 526.12697,608.35847 546.92264,399.18802 556.55464,342.19242 l 92.34195,-9.41001 c 144.85971,0 592.14771,-0.0816 736.99601,-0.0816 l 89.6375,7.60518 c 9.632,57.00724 42.4282,257.92391 7.2408,537.23838 m 87.8559,-621.25219 -186.3844,-12.35624 c -159.4283,0 -577.55618,0.0815 -736.99598,0.0815 l -186.38434,12.35633 c 0,0 -46.53006,311.56243 -6.60118,629.20943 23.52335,187.2862 63.13074,345.0976 141.64516,469.0814 98.94957,156.3018 238.95306,277.9454 419.66594,324.1877 180.7017,-46.2423 321.0611,-167.9677 420.0221,-324.2698 78.5145,-123.9837 124.1836,-281.8067 147.7184,-469.06947 39.9173,-317.65872 -12.6857,-629.22123 -12.6857,-629.22123" style="fill:#beebdd;fill-rule:nonzero;stroke:none"/></svg>Guardian dashboard</h1>
+    <button id="menu" aria-label="Toggle navigation" aria-controls="rail"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+    <strong id="page-title" tabindex="-1">Overview</strong>
+    <a id="health-link" href="#health" hidden></a>
     <span class="meta" id="refreshed"></span>
     <select id="interval" aria-label="Refresh interval" title="Auto-refresh interval">
       <option value="2000">Refresh: 2s</option>
@@ -347,17 +520,16 @@
       <option value="60000">Refresh: 60s</option>
       <option value="0">Refresh: off</option>
     </select>
+    <button id="pause">Pause</button>
     <!-- Embedded servers can omit reload support. -->
     <button id="reload" hidden
-            title="Re-read guardian.yaml and apply it, after checking what a reload would actually change">Reload config</button>
-    <button id="theme">Theme: auto</button>
-    <button id="pause">Pause</button>
-    <button id="logout">Forget token</button>
+            title="Re-read guardian.yaml and apply it, after checking what a reload would actually change">Reload Config</button>
   </header>
 
   <div id="attack-banner" role="status" hidden
        style="margin:1rem 0 0;padding:.6rem .9rem;border-radius:6px;font-weight:600;
               background:#7a2020;color:#fff;"></div>
+  <section data-pages="activity" hidden>
   <section id="traffic-observer" hidden>
     <h2>Traffic observer</h2>
     <p class="meta" id="observer-replica"></p>
@@ -366,6 +538,7 @@
       <tbody id="observer-scopes"></tbody>
     </table></div>
     <details id="observer-recent" hidden><summary>Completed observations</summary><ul id="observer-events"></ul></details>
+  </section>
   </section>
   <div id="anomaly-banner" role="status" hidden
        style="margin:1rem 0 0;padding:.6rem .9rem;border-radius:6px;font-weight:600;
@@ -387,19 +560,24 @@
     <button type="button" id="reload-dismiss">Dismiss</button>
   </div>
 
+  <section data-pages="overview" hidden>
   <div class="tiles">
-    <div class="tile"><div class="label">Active blocks</div>
+    <div class="tile"><div class="label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Active Blocks</div>
       <div class="value" id="t-blocks">–</div>
       <div class="sub">behavioural + admin</div></div>
-    <div class="tile"><div class="label">Recent denies</div>
+    <div class="tile"><div class="label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM9 9l6 6M15 9l-6 6"/></svg>Recent Denies</div>
       <div class="value" id="t-denies">–</div>
       <div class="sub" id="t-window">in the recent window</div></div>
-    <div class="tile"><div class="label">Recent challenges</div>
+    <div class="tile"><div class="label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 10V8a6 6 0 0 1 12 0v2M4 10h16v11H4zM12 14v3"/></svg>Recent Challenges</div>
       <div class="value" id="t-challenges">–</div>
       <div class="sub">proof-of-work asked</div></div>
-    <div class="tile"><div class="label">Challenges solved</div>
+    <div class="tile"><div class="label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 6-6"/></svg>Challenges Solved</div>
       <div class="value" id="t-solved">–</div>
       <div class="sub" id="t-solved-sub">since start</div></div>
+  </div>
+  </section>
+  <section data-pages="health" hidden>
+  <div class="tiles">
     <div class="tile"><div class="label">Top reason</div>
       <div class="value text" id="t-reason">–</div>
       <div class="sub" id="t-reason-n"></div></div>
@@ -410,7 +588,7 @@
       <div class="sub" id="t-store-sub"></div></div>
   </div>
 
-  <h2 id="health-h2" hidden>System health
+  <h2 id="health-h2" hidden>System Health
     <span class="meta">(counters marked "since start" only count as degradation
       when they move between refreshes)</span><a class="help"
       href="https://angieguardian.org/guide/admin#system-health"
@@ -426,7 +604,10 @@
     </table>
   </div>
 
-  <h2>Runtime diagnostics<a class="help"
+  </section>
+
+  <section data-pages="diagnostics" hidden>
+  <h2>Runtime Diagnostics<a class="help"
       href="https://angieguardian.org/guide/admin#runtime-diagnostics"
       target="_blank" rel="noopener noreferrer"
       title="Docs: goroutine profiling and detection limits"
@@ -438,17 +619,18 @@
     <p id="diagnostics-status" role="status" aria-live="polite">Checking availability…</p>
   </div>
 
-  <h2>Activity<a class="help"
-      href="https://angieguardian.org/guide/admin#graphs"
-      target="_blank" rel="noopener noreferrer"
-      title="Docs: what the graphs are drawn from"
-      aria-label="Documentation: dashboard graphs">i</a></h2>
+  </section>
 
+  <section data-pages="overview activity" hidden>
   <!-- Group 1: drawn from the recent-decisions ring, which holds a timestamp per
        record, so these are the charts the window selector can scope. -->
   <div class="chart-group">
     <div class="chart-group-head">
-      <span class="title">Over time <span class="meta">recent ring, non-allow decisions</span></span>
+      <h2>Activity <span class="meta">Recent non-allow decisions</span><a class="help"
+      href="https://angieguardian.org/guide/admin#graphs"
+      target="_blank" rel="noopener noreferrer"
+      title="Docs: what the graphs are drawn from"
+      aria-label="Documentation: dashboard graphs">i</a></h2>
       <span class="chart-window-tools">
         <label class="meta" for="chart-window">Window</label>
         <select id="chart-window" aria-label="Decision chart time window">
@@ -456,18 +638,24 @@
           <option value="15m">15m</option>
           <option value="30m">30m</option>
           <option value="1h">1h</option>
-          <option value="all" selected>all</option>
+          <option value="all" selected>All</option>
         </select>
       </span>
     </div>
+    <div class="split">
     <div class="charts wide">
       <div class="chart-card">
-        <div class="label"><span>Decisions over time</span>
+        <div class="label"><span>Traffic Activity</span>
           <span class="meta" id="chart-decisions-window"></span></div>
         <div class="canvas-wrap"><canvas id="chart-decisions"></canvas></div>
       </div>
     </div>
-    <div class="charts wide">
+    <div class="chart-card breakdown">
+      <div class="label">Decision Breakdown</div>
+      <div id="mix"></div>
+    </div>
+    </div>
+    <div class="charts wide" data-pages="activity">
       <div class="chart-card">
         <div class="label"><span>Decisions by reason over time</span>
           <span class="meta" id="chart-reasons-window"></span></div>
@@ -476,6 +664,9 @@
     </div>
   </div>
 
+  </section>
+
+  <section data-pages="activity" hidden>
   <!-- Group 2: counters and histograms, which carry totals but no timestamps.
        Nothing here can be sliced by the selector above, so they sit apart under
        a heading that says what period they actually cover. Cards hide
@@ -560,6 +751,9 @@
     </div>
   </div>
 
+  </section>
+
+  <section data-pages="health" hidden>
   <section id="anomaly-health" hidden>
     <h2>Anomaly baselines <span class="meta">configured coverage and active artifacts</span><a class="help"
       href="https://angieguardian.org/guide/anomaly"
@@ -580,7 +774,10 @@
     </div>
   </section>
 
-  <h2>Active blocks<a class="help"
+  </section>
+
+  <section data-pages="blocks" hidden>
+  <h2>Active Blocks<a class="help"
       href="https://angieguardian.org/guide/admin#everyday-operations"
       target="_blank" rel="noopener noreferrer"
       title="Docs: blocking, unblocking and TTL backoff"
@@ -620,7 +817,10 @@
   <!-- IP lookup: one card answering "what does the daemon know about this
        IP?" from endpoints the page is already authenticated for. Every IP
        rendered elsewhere on the page links here (see ipCell). -->
-  <h2 id="lookup-h2">Find IP or request ID<a class="help"
+  </section>
+
+  <section data-pages="lookup" hidden>
+  <h2 id="lookup-h2">Find IP or Request ID<a class="help"
       href="https://angieguardian.org/guide/admin#ip-lookup"
       target="_blank" rel="noopener noreferrer"
       title="Docs: answering &quot;why was this client denied?&quot;"
@@ -673,14 +873,17 @@
       list is not proof this IP sent nothing.</div>
   </div>
 
-  <h2 id="decisions-heading">Recent decisions <span class="meta">(newest first, non-allow decisions and PoW outcomes)</span><a class="help"
+  </section>
+
+  <section data-pages="decisions" hidden>
+  <h2 id="decisions-heading">Recent Decisions <span class="meta">(newest first, non-allow decisions and PoW outcomes)</span><a class="help"
       href="https://angieguardian.org/guide/troubleshooting#legitimate-visitors-get-challenged-or-blocked"
       target="_blank" rel="noopener noreferrer"
       title="Docs: what a reason means, and what to do about a false positive"
       aria-label="Documentation: decision reasons and false positives">i</a></h2>
   <div class="toolbar">
     <select id="f-action" aria-label="Filter by action">
-      <option value="">all actions</option>
+      <option value="">All Actions</option>
       <option value="deny">deny</option>
       <option value="challenge">challenge</option>
       <option value="refuse">refuse</option>
@@ -697,7 +900,7 @@
       <option value="2048">2,048</option>
       <option value="all">all retained</option>
     </select>
-    <input id="f-text" placeholder="filter action / host / IP / Geo / URI / reason / UA" size="38">
+    <input id="f-text" aria-label="Search decisions" placeholder="Search decisions…" size="38">
     <button id="f-add" type="button" aria-expanded="false" aria-controls="f-builder">Add filter</button>
     <span class="meta" id="f-count"></span>
   </div>
@@ -731,7 +934,7 @@
         <th id="dec-geo" hidden
             title="Country, city and network of the IP; click the country to filter it">Geo</th>
         <th title="Method and URI requested; click to filter the query-stripped path; a solve row names the page its challenge was for">Request</th>
-        <th title="Client User-Agent; forgeable; click to filter the exact value">User-Agent</th>
+        <th title="Client User-Agent; forgeable; click to filter the exact value">User-Agent</th><th>Details</th>
       </tr></thead>
       <tbody id="decisions"></tbody>
     </table>
@@ -747,26 +950,38 @@
     </div>
   </div>
 
-  <h2>Top offenders <span class="meta">(recent window, non-allow decisions)</span>
+  </section>
+
+  <section data-pages="overview offenders" hidden>
+  <h2>Top Offenders <span class="meta">(recent window, non-allow decisions)</span>
       <span class="meta stale-note" id="offenders-stale" role="status" hidden></span><a class="help"
       href="https://angieguardian.org/guide/admin#top-offenders"
       target="_blank" rel="noopener noreferrer"
       title="Docs: ranked sources, the world map and its controls"
       aria-label="Documentation: top offenders">i</a></h2>
+  <div class="split geography">
   <!-- World map: only rendered when a location_db is loaded (see renderGeoMap). -->
   <div class="charts" id="geomap-card" hidden>
     <div class="chart-card">
-      <div class="label"><span>Where non-allow decisions come from</span>
+      <div class="label"><span>Geographic Activity</span>
         <span class="geomap-tools"><span class="meta" id="geomap-note"></span>
           <button id="geomap-reset" type="button" disabled>Reset view</button></span></div>
       <div class="meta geomap-help" id="geomap-help"></div>
-      <div class="canvas-wrap" style="height:340px;"><canvas id="chart-geomap"></canvas></div>
+      <div class="canvas-wrap" style="height:270px;"><canvas id="chart-geomap"></canvas></div>
       <!-- Countries the atlas has no shape for (Hong Kong, Singapore, Malta,
            small island territories). Listed rather than dropped: they are
            exactly the hosting-heavy origins a WAF cares about. -->
       <div class="meta" id="geomap-unmapped" hidden></div>
     </div>
   </div>
+  <div class="chart-card rankings">
+    <div class="label">Top Sources
+      <select id="rank" aria-label="Rank by">
+        <option value="countries">Countries</option><option value="ips">IPs</option>
+        <option value="reasons">Reasons</option><option value="paths">Paths</option>
+        <option value="hosts">Hosts</option><option value="user-agents">Clients</option>
+      </select>
+    </div>
   <div class="offenders" id="offenders">
     <div class="tablewrap scrolly">
       <table><thead><tr><th title="Client IP; click to look it up">IP</th>
@@ -802,6 +1017,16 @@
   </div>
   <div class="empty" id="offenders-empty" hidden>No non-allow decisions recorded yet.</div>
 
+  </div>
+  </div>
+  </section>
+
+  <section data-pages="overview" hidden class="preview">
+    <h2>Recent Decisions <span class="meta" id="latest-scope"></span> <a href="#decisions">View All →</a></h2>
+    <div id="latest" class="tablewrap"></div>
+  </section>
+  <section data-pages="domains" hidden>
+
   <h2>Domains<a class="help"
     href="https://angieguardian.org/reference/configuration#per-domain-options-defaults-and-domains-host"
     target="_blank" rel="noopener noreferrer"
@@ -823,7 +1048,10 @@
     </table>
   </div>
 
-  <h2>IP intelligence <span class="meta" id="intel-dbs"></span><a class="help"
+  </section>
+
+  <section data-pages="intelligence" hidden>
+  <h2>IP Intelligence <span class="meta" id="intel-dbs"></span><a class="help"
       href="https://angieguardian.org/guide/bots-ip-intel#watching-it-run"
       target="_blank" rel="noopener noreferrer"
       title="Docs: IP intelligence sources"
@@ -852,7 +1080,11 @@
     </div>
   </section>
 
-  <h2 id="angie-h2" hidden>Server traffic
+  </section>
+
+  <section data-pages="server" hidden>
+  <p id="server-missing" hidden>Server Traffic unavailable.</p>
+  <h2 id="angie-h2" hidden>Server Traffic
     <span class="meta">from Angie's API (includes allowed traffic Guardian never records)</span><a class="help"
       href="https://angieguardian.org/guide/admin#server-traffic-angie-api"
       target="_blank" rel="noopener noreferrer"
@@ -1014,6 +1246,12 @@
       <tbody id="angie-slabs"></tbody>
     </table>
   </div>
+  </section>
+  <dialog id="inspector" aria-labelledby="detail-heading">
+    <form method="dialog"><button>Close</button></form>
+    <h2 id="detail-heading">Decision Details</h2>
+    <div id="detail"></div>
+  </dialog>
 </main>
 
 <!-- Chart.js, vendored and served same-origin (no CDN). Relative src resolves to
@@ -1621,6 +1859,7 @@
     // a missing one renders as a permanently empty band rather than an error.
     // "solve" is the deliberate exception, filtered out above.
     const dt = bucketize(decisions, (d) => d.action, ["deny", "challenge", "refuse"], 32, bounds.lo, bounds.hi);
+    renderMix(dt.counts);
     const coverage = chartCoverageLabel(decisions.length, bounds, now);
     $("chart-decisions-window").textContent = coverage;
     $("chart-reasons-window").textContent = coverage;
@@ -2093,20 +2332,21 @@
   // Structured drill-down state. Empty host/UA values are meaningful offender
   // keys, so property presence (not truthiness) says whether a facet is active.
   const FACET_KEYS = ["host", "reason_category", "country", "path", "ua"];
-  const initialQuery = new URLSearchParams(location.search);
   const facets = {};
-  for (const key of FACET_KEYS) {
-    if (!initialQuery.has(key)) continue;
-    const value = initialQuery.get(key);
-    if (key === "reason_category" && !value) continue;
-    if (key === "country" && !/^[a-z]{2}$/i.test(value)) continue;
-    facets[key] = value;
-  }
-  if (facets.country) facets.country = facets.country.toUpperCase();
-  const initialAction = initialQuery.get("action");
-  if ([...$("f-action").options].some((option) => option.value === initialAction)) {
-    $("f-action").value = initialAction;
-  }
+  const restoreFilters = () => {
+    const params = new URLSearchParams(location.search);
+    for (const key of FACET_KEYS) {
+      delete facets[key];
+      if (!params.has(key)) continue;
+      const value = params.get(key);
+      if (key === "reason_category" && !value) continue;
+      if (key === "country" && !/^[a-z]{2}$/i.test(value)) continue;
+      facets[key] = key === "country" ? value.toUpperCase() : value;
+    }
+    const action = params.get("action");
+    $("f-action").value = [...$("f-action").options].some(o => o.value === action) ? action : "";
+  };
+  restoreFilters();
   const hasFacet = (key) => Object.prototype.hasOwnProperty.call(facets, key);
   const facetLabel = (key, value) => {
     if (key === "reason_category") return "Reason: " + value;
@@ -2121,7 +2361,9 @@
     const action = $("f-action").value;
     if (action) url.searchParams.set("action", action);
     else url.searchParams.delete("action");
-    return url.pathname + url.search + url.hash;
+    url.searchParams.delete("ip");
+    url.searchParams.delete("request_id");
+    return url.pathname + url.search + "#decisions";
   };
   const syncFilterURL = () => {
     const url = new URL(location.href);
@@ -2170,6 +2412,7 @@
     $("f-facets").replaceChildren(...nodes);
   };
   const applyFacet = (key, value) => {
+    navigate("decisions");
     facets[key] = key === "country" ? value.toUpperCase() : value;
     syncFilterURL();
     renderFacetChips();
@@ -3100,6 +3343,226 @@
     });
   };
 
+  // Page state is independent of panel availability. Optional cards retain
+  // their own hidden flags while switching between views.
+  const navigation = [...document.querySelectorAll("#rail nav a")];
+  const narrow = matchMedia("(max-width: 900px)");
+  const shell = $("app");
+  const closeMenu = () => {
+    shell.classList.remove("open");
+    $("menu").setAttribute("aria-expanded", String(!narrow.matches && !shell.classList.contains("compact")));
+  };
+  $("menu").onclick = () => {
+    if (narrow.matches) {
+      shell.classList.add("open");
+      $("menu").setAttribute("aria-expanded", "true");
+      $("rail").querySelector("[aria-current]").focus();
+    } else {
+      shell.classList.toggle("compact");
+      closeMenu();
+    }
+  };
+  $("shade").onclick = closeMenu;
+  narrow.addEventListener("change", closeMenu);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && shell.classList.contains("open")) {
+      closeMenu();
+      $("menu").focus();
+    }
+  });
+
+  const showPage = () => {
+    const params = new URLSearchParams(location.search);
+    const fallback = params.has("ip") || params.has("request_id") ? "lookup" :
+      FACET_KEYS.some(hasFacet) || $("f-action").value ? "decisions" : "overview";
+    const active = navigation.find(a => a.hash === location.hash) ||
+      navigation.find(a => a.hash === "#" + fallback);
+    const page = active.hash.slice(1);
+    if (shell.dataset.page === "lookup" && page !== "lookup") clearLookup();
+    if (page !== "lookup" && (params.has("ip") || params.has("request_id"))) setLookupURL(null);
+    shell.dataset.page = page;
+    for (const section of shell.querySelectorAll("[data-pages]")) {
+      section.hidden = !section.dataset.pages.split(" ").includes(page);
+    }
+    for (const link of navigation) {
+      if (link === active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    $("page-title").textContent = active.title;
+    document.title = active.title + " · Guardian";
+    if ($("inspector").open) $("inspector").close();
+    closeMenu();
+    window.scrollTo(0, 0);
+    $("page-title").focus({preventScroll:true});
+  };
+  const navigate = (page) => {
+    if (shell.dataset.page === page) {
+      window.scrollTo(0, 0);
+    } else {
+      history.pushState(null, "", "#" + page);
+      showPage();
+    }
+  };
+  shell.addEventListener("click", e => {
+    const link = e.target.closest('a[href^="#"]');
+    if (!link || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+    e.preventDefault();
+    navigate(link.hash.slice(1));
+    closeMenu();
+  });
+  window.addEventListener("popstate", () => {
+    const previous = decisionQuery();
+    restoreFilters();
+    showPage();
+    if (shell.hidden) return;
+    if (previous !== decisionQuery()) {
+      renderFacetChips();
+      refilter();
+      refreshAfterFilter();
+    }
+    const params = new URLSearchParams(location.search);
+    if (shell.dataset.page === "lookup") {
+      if (params.get("request_id")) openRequest(params.get("request_id"));
+      else if (params.get("ip")) openLookup(params.get("ip"));
+    }
+  });
+
+  const selectRanking = () => {
+    const rank = $("rank");
+    rank.options[0].disabled = $("off-countries-wrap").hidden;
+    if (rank.selectedOptions[0].disabled) rank.value = "ips";
+    for (const table of $("offenders").children) {
+      const body = table.querySelector("#off-" + rank.value);
+      table.classList.toggle("selected", !!body);
+      if (!body) continue;
+      const peak = Math.max(1, ...Array.from(body.rows, tr => Number(tr.lastChild.textContent)));
+      for (const tr of body.rows) {
+        const share = 100 * Number(tr.lastChild.textContent) / peak;
+        tr.firstChild.style.setProperty("--share", share + "%");
+      }
+    }
+  };
+  $("rank").onchange = selectRanking;
+
+  const renderMix = (counts) => {
+    const items = [["Denied", "deny", "critical"], ["Challenged", "challenge", "warning"], ["Refused", "refuse", "muted"]];
+    const values = items.map(([,key]) => (counts[key] || []).reduce((a,b) => a+b, 0));
+    const total = values.reduce((a,b) => a+b, 0);
+    const ring = el("div", "ring");
+    ring.append(el("strong", "", total.toLocaleString()), el("small", "", "Decisions"));
+    const list = el("div", "legend");
+    let end = 0;
+    const stops = items.map(([name,,color], i) => {
+      const start = end;
+      end += total ? values[i] * 100 / total : 0;
+      const line = el("div");
+      const dot = el("i");
+      dot.style.background = "var(--" + color + ")";
+      line.append(dot, name, el("strong", "", values[i].toLocaleString()));
+      list.append(line);
+      return "var(--" + color + ") " + start + "% " + end + "%";
+    });
+    ring.style.background = total ? "conic-gradient(" + stops.join(",") + ")" : "var(--grid)";
+    $("mix").replaceChildren(ring, list);
+  };
+
+  const inspectDecision = (d) => {
+    const panel = $("inspector");
+    const detail = $("detail");
+    const labels = ["Time", "Action", "Solve", "Reason", "Host", "IP", "Location", "Request", "User-Agent"];
+    const cells = decisionCells(d, true, true);
+    cells[0].textContent = cells[0].title || cells[0].textContent;
+    if (cells[2].title) cells[2].textContent = cells[2].title;
+    detail.replaceChildren();
+    cells.forEach((cell, i) => {
+      if (!cell.textContent) return;
+      const value = el("div");
+      value.append(...cell.childNodes);
+      detail.append(el("h3", "", labels[i]), value);
+    });
+    if (d.request_id) {
+      const copy = el("button", "", "Copy Request ID");
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(d.request_id);
+          copy.textContent = "Copied";
+        } catch { copy.textContent = "Copy unavailable"; }
+      };
+      detail.append(copy);
+    }
+    detail.onclick = e => { if (e.target.closest("a")) panel.close(); };
+    if (d.ip) {
+      const lookup = el("button", "", "View IP History");
+      lookup.onclick = () => { panel.close(); openLookup(d.ip); };
+      detail.append(lookup);
+    }
+    panel.showModal();
+    panel.scrollTop = 0;
+  };
+
+  const decisionRow = (d, cells) => {
+    const more = td(null, "");
+    const button = el("button", "inspect", "View");
+    button.onclick = () => inspectDecision(d);
+    more.append(button);
+    const tr = row(...cells, more);
+    tr.onclick = e => {
+      if (!e.target.closest("a,button") && !window.getSelection().toString()) inspectDecision(d);
+    };
+    return tr;
+  };
+  const renderLatest = (rows) => {
+    const table = el("table");
+    const head = table.createTHead();
+    head.append(row(...["Time","Action","Reason","Host","IP","Details"].map(label => el("th","",label))));
+    const body = table.createTBody();
+    for (const d of rows.slice(0,5)) {
+      const action = td(null,"");
+      action.append(el("span","chip " + d.action,d.action));
+      body.append(decisionRow(d, [timeCell(d.time), action, td("",d.reason), td("",d.host), ipCell(d.ip)]));
+    }
+    $("latest").replaceChildren(rows.length ? table : el("div","empty","No matching recent decisions."));
+    $("latest-scope").textContent = FACET_KEYS.some(hasFacet) || $("f-action").value || $("f-text").value ? "Filtered" : "";
+  };
+
+  const decisionCells = (d, hasSolve, hasGeo) => {
+    const action = td(null, "");
+    action.appendChild(el("span", "chip " + d.action, d.action));
+    const cells = [timeCell(d.time), action];
+    if (hasSolve) cells.push(solveCell(d));
+    const reasonCategory = decisionReasonCategory(d.reason);
+    const reasonCell = reasonCategory
+      ? facetCell("reason_category", reasonCategory, d.reason)
+      : td("wrap", d.reason);
+    if (d.pow_exemption) {
+      reasonCell.appendChild(el("div", "muted", "PoW exemption: " + d.pow_exemption));
+    }
+    if (d.request_id) {
+      const link = el("a", "drill-link request-link", d.request_id);
+      link.href = "?request_id=" + encodeURIComponent(d.request_id);
+      link.onclick = (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        openRequest(d.request_id);
+      };
+      const detail = el("div", "meta");
+      detail.append(link);
+      reasonCell.append(detail);
+    }
+    cells.push(reasonCell);
+    cells.push(facetCell("host", normalizedHost(d.host), d.host || "(empty)"), ipCell(d.ip));
+    if (hasGeo) {
+      const geo = decisionGeoCell(d);
+      geo.classList.add("geo-detail");
+      cells.push(geo);
+    }
+    cells.push(d.uri
+      ? facetCell("path", decisionPath(d.uri), requestText(d))
+      : td("wrap", requestText(d)));
+    cells.push(facetCell("ua", d.ua || "", d.ua || "(empty)"));
+    return cells;
+  };
+
   const renderDecisions = () => {
     const action = $("f-action").value;
     const needle = $("f-text").value.trim().toLowerCase();
@@ -3117,39 +3580,8 @@
     const pageRows = rows.slice(start, start + DEC_PAGE_SIZE);
 
     const dt = $("decisions");
-    dt.replaceChildren(...pageRows.map((d) => {
-      const action = td(null, "");
-      action.appendChild(el("span", "chip " + d.action, d.action));
-      const cells = [timeCell(d.time), action];
-      if (hasSolve) cells.push(solveCell(d));
-      const reasonCategory = decisionReasonCategory(d.reason);
-      const reasonCell = reasonCategory
-        ? facetCell("reason_category", reasonCategory, d.reason)
-        : td("wrap", d.reason);
-      if (d.pow_exemption) {
-        reasonCell.appendChild(el("div", "muted", "PoW exemption: " + d.pow_exemption));
-      }
-      if (d.request_id) {
-        const link = el("a", "drill-link request-link", d.request_id);
-        link.href = "?request_id=" + encodeURIComponent(d.request_id);
-        link.onclick = (event) => {
-          if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-          event.preventDefault();
-          openRequest(d.request_id);
-        };
-        const detail = el("div", "meta");
-        detail.append(link);
-        reasonCell.append(detail);
-      }
-      cells.push(reasonCell);
-      cells.push(facetCell("host", normalizedHost(d.host), d.host || "(empty)"), ipCell(d.ip));
-      if (hasGeo) cells.push(decisionGeoCell(d));
-      cells.push(d.uri
-        ? facetCell("path", decisionPath(d.uri), requestText(d))
-        : td("wrap", requestText(d)));
-      cells.push(facetCell("ua", d.ua || "", d.ua || "(empty)"));
-      return row(...cells);
-    }));
+    renderLatest(rows);
+    dt.replaceChildren(...pageRows.map(d => decisionRow(d, decisionCells(d, hasSolve, hasGeo))));
     // An empty result for a whole-IP needle gets the ring-wide fall-through:
     // say the older rows exist and link to the lookup, instead of a bare "no
     // matches" that reads as "never seen". Skipped when an action filter is
@@ -3443,6 +3875,7 @@
 
   const isRequestID = (id) => /^[0-9a-f]{32}$/i.test(id);
   const openRequest = async (id) => {
+    navigate("lookup");
     const seq = ++lookupSeq;
     lookupIP = null;
     $("lookup-card").hidden = true;
@@ -3492,6 +3925,7 @@
 
   // Accept bracketed addresses copied from URLs.
   const openLookup = (ip) => {
+    navigate("lookup");
     ip = ip.trim().replace(/^\[|\]$/g, "");
     $("request-card").hidden = true;
     lookupIP = null;
@@ -3539,7 +3973,9 @@
   // backend error.
   const renderHealth = (stats, intel) => {
     const banner = $("health-banner");
+    const health = $("health-link");
     const h = stats.health;
+    health.hidden = !h;
     if (!h) {
       banner.hidden = true;
       $("t-store-tile").hidden = true;
@@ -3708,7 +4144,13 @@
     if (deltas && (deltas.stateless > 0 || deltas.casFailed > 0)) {
       warning.push("proof of work degraded to stateless single-spend");
     }
+    const degraded = rows.filter(r => r.ok === false);
     const messages = critical.concat(warning);
+    const attention = messages.length || degraded.length || !$("attack-banner").hidden || !$("anomaly-banner").hidden;
+    health.textContent = attention ? "Needs Attention" : rows.every(r => r.ok === true) ? "Healthy" : "Observing";
+    health.title = degraded.map(r => r.name).join(", ") || "System Health";
+    health.classList.toggle("attention", Boolean(attention));
+    health.classList.toggle("observing", !attention && rows.some(r => r.ok !== true));
     if (messages.length) {
       banner.textContent = "Degraded: " + messages.join(" · ");
       banner.style.background = critical.length ? "#7a2020" : "#7a5a12";
@@ -3849,7 +4291,6 @@
     // Store tile, degraded-component banner and the System health card. Fed by
     // the payloads already fetched above: no extra request, no new endpoint.
     renderHealth(stats, intel);
-
     // Active blocks (rendered through the pager). lastBlocks is already set by
     // the blocksRequest above (or kept from cache), so renderBlocks reads it.
     renderBlocks();
@@ -3863,9 +4304,12 @@
 
     // Top offenders (exact top-K over the ring); null on failure.
     renderOffenders(offenders);
+    if (offenders) selectRanking();
 
     // Server traffic from Angie's API; null/disabled hides the section.
     renderAngie(angie);
+    document.querySelector('#rail a[href="#server"]').hidden = $("angie-h2").hidden;
+    $("server-missing").hidden = !$("angie-h2").hidden;
 
     // Recent decisions (rendered through the active filters).
     lastDecisions = decisions.decisions;
@@ -3878,7 +4322,7 @@
     // Keep an open lookup current: re-check block status and intel alongside
     // the tick and re-scan the freshly fetched ring. Best-effort like the
     // other optional fetches; a failure renders inline in the card.
-    if (lookupIP) doLookup(lookupIP).catch(() => {});
+    if (lookupIP && shell.dataset.page === "lookup") doLookup(lookupIP).catch(() => {});
 
     // Domains.
     const doms = Object.entries(config.domains || {}).sort((a, b) => a[0].localeCompare(b[0]));
@@ -3966,7 +4410,12 @@
     };
   };
   const refreshes = makeRefreshCoordinator(render,
-    (e) => { if (e.message !== "unauthorized") console.error(e); });
+    (e) => {
+      if (e.message === "unauthorized") return;
+      $("refreshed").textContent = "Refresh failed";
+      $("health-link").hidden = true;
+      console.error(e);
+    });
   const diagnosticsView = (status, phase, message) => {
     if (phase === "checking" || phase === "capturing" || phase === "downloading") {
       return {disabled:true, message:phase === "checking" ? "Checking availability…" :
@@ -4094,6 +4543,8 @@
   };
   const start = () => {
     $("gate").hidden = true; $("app").hidden = false;
+    showPage();
+    if (!location.hash) history.replaceState(null, "", "#" + shell.dataset.page);
     armTimer();
     diagnostics.refresh();
     renderFacetChips();
@@ -4110,6 +4561,9 @@
     });
   };
   const logout = (msg) => {
+    $("inspector").close();
+    $("detail").replaceChildren();
+    closeMenu();
     diagnostics.reset();
     lookupSeq++;
     lookupIP = null;
@@ -4269,7 +4723,7 @@
     if (isRequestID(value)) openRequest(value);
     else openLookup(value);
   });
-  $("lookup-clear").addEventListener("click", () => {
+  const clearLookup = () => {
     lookupIP = null;
     $("request-card").hidden = true;
     lookupSeq++; // invalidate any in-flight lookup
@@ -4278,7 +4732,8 @@
     $("lookup-card").hidden = true;
     $("lookup-clear").hidden = true;
     setLookupURL(null);
-  });
+  };
+  $("lookup-clear").addEventListener("click", clearLookup);
   // Inline unblock on the lookup card, reusing the blocks table's DELETE path.
   // The forced render refreshes both the blocks table and this card.
   $("lu-unblock").addEventListener("click", async () => {
@@ -4402,6 +4857,7 @@
       mode = "auto";
     }
     $("theme").textContent = "Theme: " + mode;
+    $("theme").title = "Theme: " + mode;
     recolorCharts();
   };
   // Re-read CSS colors and repaint every live chart (theme changed, no new data).
