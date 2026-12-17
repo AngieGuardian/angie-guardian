@@ -14,19 +14,18 @@ Challenge suspicious browsers, block repeat offenders, and let verified crawlers
 
 ## Features
 
-- **Tune protection per site.** Match paths, queries, HTTP methods, headers and
-  User-Agents with literal or RE2 rules. Reload policies while Angie serves traffic.
-- **Make automated requests more expensive.** Browser challenges use SHA-256
-  or memory-hard Argon2id. A signed cookie lets returning visitors skip repeat
-  puzzles. An optional fallback supports browsers without JavaScript.
-- **Catch repeat offenders.** Combine behavioural scoring, honeypots and failed
-  challenges to block abusive IPs for progressively longer periods.
-- **Recognise legitimate bots.** Verify crawler identities through DNS or
-  published IP ranges. Apply GeoIP and reputation policies to other clients.
-- **Spot unusual traffic.** Train a model offline from Angie access logs and
-  use anomaly scores to adjust challenge difficulty during a request.
-- **Investigate from one screen.** See why a request was challenged, match its
-  ID to an Angie access log, and block or unblock an IP without leaving the feed.
+- **Web Application Firewall (WAF)** — Hot-reloadable literal and RE2 rules.
+- **Proof of Work** — Adaptive SHA-256 and memory-hard Argon2id challenges.
+- **DDoS Mitigation** — Automatic attack mode and behavioural IP blocking.
+- **Replay Protection** — Single-use challenges bound to the client IP and domain.
+- **Bot Verification** — DNS checks and published crawler IP ranges.
+- **IP Intelligence** — GeoIP, ASN filtering and reputation feeds.
+- **Anomaly Detection** — Offline training and real-time request scoring.
+- **Built-in Dashboard** — Live graphs, attack maps and request tracing.
+- **Observability** — Prometheus metrics, Grafana and alerting rules.
+- **Flexible Storage** — Memory, Pebble, BuntDB, Redis and Valkey.
+- **Multi-domain Support** — Independent policies per virtual host.
+- **WebAssembly** — Optional in-process, stateless WAF module.
 
 ## Quick Start
 
@@ -53,7 +52,7 @@ request body. Guardian evaluates the site's policy and returns a decision.
 
 - **Allow** — Angie continues to your existing static file, FastCGI or proxy handler.
 - **Challenge** — the browser solves a single-use puzzle bound to the domain and
-  client IP. Guardian verifies the solution and issues a signed pass.
+  client IP. Guardian verifies the solution and issues an Ed25519-signed pass.
 - **Deny** — Angie rejects the request before it reaches the application.
 
 A valid pass still goes through WAF deny and block rules.
