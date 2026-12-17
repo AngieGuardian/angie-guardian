@@ -67,8 +67,6 @@
   h1 { font-size: 1.15rem; margin: 0 auto 0 0;
        display: flex; align-items: center; gap: 0.5rem; }
   h1 .logo { width: 1.6rem; height: 1.6rem; flex: none; display: block; }
-  #gate h1 .logo { width: 2rem; height: 2rem; }
-  #gate h1 { justify-content: center; }
   h2 { font-size: 0.85rem; font-weight: 600; color: var(--ink-2);
        text-transform: uppercase; letter-spacing: 0.04em; margin: 1.75rem 0 0.5rem; }
   .meta { color: var(--muted); font-size: 0.8rem; }
@@ -319,12 +317,30 @@
   #reload-msg { flex: 1 1 20rem; min-width: 0; overflow-wrap: anywhere; }
 
   /* Token gate */
-  #gate { max-width: 26rem; margin: 15vh auto 0; background: var(--surface);
-          border: 1px solid var(--border); border-radius: 10px; padding: 1.5rem; }
-  #gate input { width: 100%; font: inherit; color: var(--ink); background: var(--plane);
-                border: 1px solid var(--border); border-radius: 6px;
-                padding: 0.45rem 0.6rem; margin: 0.75rem 0; }
-  #gate .err { color: var(--critical); font-size: 0.8rem; min-height: 1.2em; }
+  #gate { min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px;
+    background: radial-gradient(ellipse at 50% 32%, color-mix(in srgb,var(--accent) 8%,transparent), transparent 60%); }
+  #token-form { width: min(100%, 410px); min-width: 0; padding: clamp(22px,5vw,36px);
+    background: var(--surface); border: 1px solid var(--grid); border-radius: 16px;
+    box-shadow: 0 16px 48px #07192812; }
+  #gate h1 { flex-direction: column; gap: 12px; font-size: 23px; letter-spacing: -.5px; }
+  #gate .logo { width: 48px; height: 48px; }
+  #gate label { display: block; font-weight: 600; margin: 28px 0 8px; }
+  #gate input { width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--plane);
+    border: 1px solid var(--border); border-radius: 8px; padding: 0 13px; height: 46px; }
+  #gate input::placeholder { color: var(--muted); font-size: 14px; }
+  #gate input:focus { outline: 3px solid color-mix(in srgb,var(--accent) 16%,transparent); border-color: var(--accent); }
+  #gate .err { color: var(--critical); margin-top: 8px; overflow-wrap: anywhere; }
+  #gate .err:empty { display: none; }
+  #gate button, #gate p { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  #gate button { width: 100%; height: 44px; margin-top: 18px; font-size: 15px; font-weight: 600;
+    color: white; background: #047857; border: 0; border-radius: 8px; }
+  #gate button:hover { background: #066448; }
+  #gate p { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+  #gate p svg { width: 15px; height: 15px; }
+  #gate details { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--grid); color: var(--ink-2); }
+  #gate summary { cursor: pointer; text-align: center; font-weight: 500; }
+  #gate summary:hover { color: var(--accent); }
+  #gate details div { margin-top: 12px; line-height: 1.6; }
   [hidden] { display: none !important; }
   /* Application shell */
   #app { --rail: 218px; --pad: clamp(16px,2vw,36px); --tint: color-mix(in srgb,var(--accent) 11%,var(--surface));
@@ -611,14 +627,18 @@
 <body>
 
 <div id="gate" hidden>
-  <h1><svg class="logo" viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg1g"><stop style="stop-color:#3cc89e" offset="0"/><stop style="stop-color:#239a70" offset="0.9855147"/></linearGradient><linearGradient xlink:href="#lg1g" id="lg2g" x1="705.46222" y1="309.95483" x2="1323.8979" y2="1698.9841" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.0556706,0,0,1.0556706,-56.487822,-55.919401)" xmlns:xlink="http://www.w3.org/1999/xlink"/></defs><path d="m 1783.3295,40.874597 -213.5229,-9.976302 c -218.1729,0 -892.07648,0.108647 -1110.24935,0.108647 l -213.53509,9.98836 C 231.50475,125.23777 183.411,484.82927 236.4083,897.6717 c 53.56488,417.1301 212.89492,921.7273 778.4366,1080.3689 v -0.2174 c 565.2761,-158.7261 724.5578,-663.2147 778.0984,-1080.26015 53.0094,-412.8425 4.9158,-772.44603 -9.6138,-856.688498" style="fill:url(#lg2g);fill-rule:nonzero;stroke:none"/><path d="m 1483.7942,876.37866 c -35.417,281.09314 -86.8873,561.00964 -458.6686,669.77044 C 653.34422,1437.3883 596.70846,1168.7544 561.30476,887.65959 526.12697,608.35847 546.92264,399.18802 556.55464,342.19242 l 92.34195,-9.41001 c 144.85971,0 592.14771,-0.0816 736.99601,-0.0816 l 89.6375,7.60518 c 9.632,57.00724 42.4282,257.92391 7.2408,537.23838 m 87.8559,-621.25219 -186.3844,-12.35624 c -159.4283,0 -577.55618,0.0815 -736.99598,0.0815 l -186.38434,12.35633 c 0,0 -46.53006,311.56243 -6.60118,629.20943 23.52335,187.2862 63.13074,345.0976 141.64516,469.0814 98.94957,156.3018 238.95306,277.9454 419.66594,324.1877 180.7017,-46.2423 321.0611,-167.9677 420.0221,-324.2698 78.5145,-123.9837 124.1836,-281.8067 147.7184,-469.06947 39.9173,-317.65872 -12.6857,-629.22123 -12.6857,-629.22123" style="fill:#beebdd;fill-rule:nonzero;stroke:none"/></svg>Guardian dashboard</h1>
-  <p class="meta">Open the login link from the guardiand startup log
-     (<code>admin dashboard ready</code>), or enter the admin bearer token
-     here. It is kept in this tab's sessionStorage only.</p>
   <form id="token-form">
-    <input id="token-input" type="password" autocomplete="off" placeholder="admin token">
-    <div class="err" id="gate-err"></div>
-    <button type="submit">Connect</button>
+    <h1><svg class="logo" viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg1g"><stop style="stop-color:#3cc89e" offset="0"/><stop style="stop-color:#239a70" offset="0.9855147"/></linearGradient><linearGradient xlink:href="#lg1g" id="lg2g" x1="705.46222" y1="309.95483" x2="1323.8979" y2="1698.9841" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.0556706,0,0,1.0556706,-56.487822,-55.919401)" xmlns:xlink="http://www.w3.org/1999/xlink"/></defs><path d="m 1783.3295,40.874597 -213.5229,-9.976302 c -218.1729,0 -892.07648,0.108647 -1110.24935,0.108647 l -213.53509,9.98836 C 231.50475,125.23777 183.411,484.82927 236.4083,897.6717 c 53.56488,417.1301 212.89492,921.7273 778.4366,1080.3689 v -0.2174 c 565.2761,-158.7261 724.5578,-663.2147 778.0984,-1080.26015 53.0094,-412.8425 4.9158,-772.44603 -9.6138,-856.688498" style="fill:url(#lg2g);fill-rule:nonzero;stroke:none"/><path d="m 1483.7942,876.37866 c -35.417,281.09314 -86.8873,561.00964 -458.6686,669.77044 C 653.34422,1437.3883 596.70846,1168.7544 561.30476,887.65959 526.12697,608.35847 546.92264,399.18802 556.55464,342.19242 l 92.34195,-9.41001 c 144.85971,0 592.14771,-0.0816 736.99601,-0.0816 l 89.6375,7.60518 c 9.632,57.00724 42.4282,257.92391 7.2408,537.23838 m 87.8559,-621.25219 -186.3844,-12.35624 c -159.4283,0 -577.55618,0.0815 -736.99598,0.0815 l -186.38434,12.35633 c 0,0 -46.53006,311.56243 -6.60118,629.20943 23.52335,187.2862 63.13074,345.0976 141.64516,469.0814 98.94957,156.3018 238.95306,277.9454 419.66594,324.1877 180.7017,-46.2423 321.0611,-167.9677 420.0221,-324.2698 78.5145,-123.9837 124.1836,-281.8067 147.7184,-469.06947 39.9173,-317.65872 -12.6857,-629.22123 -12.6857,-629.22123" style="fill:#beebdd;fill-rule:nonzero;stroke:none"/></svg>Guardian Dashboard</h1>
+    <label for="token-input">Admin Token</label>
+    <input id="token-input" type="password" autocomplete="off" placeholder="Enter your admin token"
+           aria-describedby="gate-err token-note" required>
+    <div class="err" id="gate-err" role="alert"></div>
+    <button type="submit">Log In <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    <p id="token-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Token stored only in this tab</p>
+    <details>
+      <summary>Log in with a link instead</summary>
+      <div>Find <code>admin dashboard ready</code> in the <code>guardiand</code> startup log and open the login link in that entry.</div>
+    </details>
   </form>
 </div>
 
