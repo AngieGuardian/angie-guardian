@@ -51,6 +51,20 @@ features:
     details: Run Guardian's firewall checks directly in Angie with the optional <b>WebAssembly</b> module.
 ---
 
+<section class="dashboard-preview" aria-labelledby="dashboard-preview-title">
+
+## See what Guardian is doing {#dashboard-preview-title}
+
+Monitor traffic, see why requests were denied or challenged, and investigate IPs from the built-in dashboard.
+
+<a class="dashboard-preview-image" href="/dashboard.png">
+  <img src="/dashboard.png" width="2560" height="1620" loading="lazy" decoding="async" alt="Guardian Overview showing protection counts, Angie request rates, traffic activity, and the decision breakdown">
+</a>
+
+[Explore the Admin Dashboard →](/guide/admin#the-reporting-dashboard)
+
+</section>
+
 ## Quick start
 
 For a normal Linux host (running Ubuntu/Debian based systems), just run:

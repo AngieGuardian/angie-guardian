@@ -54,3 +54,38 @@
     max-height: 400px;
   }
 }
+
+.dashboard-preview {
+  margin: clamp(48px, 7vw, 88px) auto 48px;
+  max-width: 1152px;
+  text-align: center;
+}
+
+.dashboard-preview h2 {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+  font-size: clamp(26px, 4vw, 36px);
+  line-height: 1.2;
+}
+
+.dashboard-preview p {
+  max-width: 60ch;
+  margin-inline: auto;
+  color: var(--vp-c-text-2);
+}
+
+.dashboard-preview .dashboard-preview-image {
+  display: block;
+  margin-top: 24px;
+  overflow: hidden;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  box-shadow: var(--vp-shadow-3);
+}
+
+.dashboard-preview-image img {
+  display: block;
+  width: 100%;
+  height: auto;
+}

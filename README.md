@@ -8,6 +8,8 @@ abusive bots, and automated attacks while legitimate visitors can continue to
 the site normally. It allows trusted requests, challenges suspicious clients
 with proof of work, and blocks clear threats.
 
+![Guardian dashboard Overview with protection counts, Angie traffic, and a decision breakdown](docs/public/dashboard.png)
+
 ## Features
 
 Guardian combines a request-time WAF with proof-of-work challenges. Policy is
@@ -141,8 +143,6 @@ View traffic, decisions, system health, active blocks, and IP intelligence in
 the built-in dashboard. Enable `admin.dashboard: true`, open `/admin/dashboard`,
 and sign in with your admin token. See the
 [dashboard guide](https://angieguardian.org/guide/admin) for details.
-
-![Guardian reporting dashboard](docs/public/dashboard.png)
 
 ### Runtime profiling
 
