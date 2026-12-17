@@ -13,7 +13,7 @@ Sign in with your admin token. On a standard install, it is in
 `/var/lib/guardian/admin.token`. The browser keeps it in the current tab's
 session. See [Admin API access](#admin-api-access) for remote access.
 
-![Guardian dashboard showing block counts, challenge activity and system health](/dashboard.png)
+![Guardian Overview showing protection counts, server traffic, and a breakdown of recent decisions](/dashboard.png)
 
 Use the refresh control to change the update interval or pause it. The
 dashboard shows one Guardian instance. For longer history, alerts and fleet
@@ -21,8 +21,7 @@ totals, use [Prometheus and Grafana](/guide/production#prometheus-grafana).
 
 ### System health
 
-The **Store** tile reports whether the latest probe succeeded. Check **System
-health** for store errors, load shedding, block offload, proof-of-work
+Open **Health** to check store latency and errors, load shedding, block offload, proof-of-work
 fallbacks, attack posture and feed health. A red store warning can appear
 while Guardian continues serving traffic in fail-open mode.
 
@@ -30,6 +29,8 @@ Use **Domains** to check which policies are active, **Anomaly baselines** to
 check model coverage, and **IP intelligence** for GeoIP databases and feed
 refresh errors. **Crawler feeds** shows the background crawler address lists,
 their source, last successful refresh, and whether each list is still usable.
+
+![Health page showing component checks and recent health history](/dashboard-health.png)
 
 ### Traffic observer
 
@@ -45,20 +46,22 @@ retained Guardian decision.
 
 #### Look up an IP address
 
-Enter an IPv4 or IPv6 address, or click an IP in **Recent decisions**,
-**Active blocks** or **Top offenders**. The card combines block status,
-location and network data, feed matches and the IP's retained activity.
-You can block or unblock the IP from the same card. Its `?ip=` URL is
-bookmarkable.
+Enter an IPv4 or IPv6 address in **IP Lookup**. You can also click an IP in
+**Recent decisions**, **Active blocks** or **Top offenders** to open **IP Details**
+without leaving the page. Both views show block status, location, network data,
+feed matches and retained activity, with controls to block or unblock the IP.
+Choose **Open Full IP Lookup** for a bookmarkable `?ip=` URL.
+
+![IP Details panel showing block controls and recent activity while the Decisions page remains open](/dashboard-ip-details.png)
 
 ![IP lookup with block controls, GeoIP and ASN data, and recent decisions](/dashboard-lookup.png)
 
 #### Find a request from the Angie access log
 
 Paste the `request_id` from a protected site's `guardian_json` access log, or
-click an ID in **Recent decisions**. The result shows the action, reason and
-request details. Select the IP for its report, or share the dashboard URL
-with another authenticated operator.
+click an ID in **Recent decisions** to open **Request Details** in place.
+The panel shows the action, reason and request details. Select the IP to
+inspect it, or use **Open Full Request Lookup** for a shareable URL.
 
 **Before upgrading Guardian**, replace `angie-guardian.conf` and
 `angie-guardian-location.conf` with the release copies, or merge their changes
@@ -78,6 +81,8 @@ country, path or User-Agent. Click those values in the feed or **Top offenders**
 to filter further. **Rows → all retained** loads all matching rows in this
 instance's recent window. Free-text search scans the loaded rows.
 
+![Recent Decisions filtered to challenges with Geo, Request ID and User-Agent visible](/dashboard-decisions.png)
+
 A `refuse` row means Guardian withheld a challenge. A PoW exemption appears
 below the final reason so you can still see why the request was denied or
 blocked. The feed records non-allow decisions and PoW outcomes, and clears on
@@ -94,6 +99,8 @@ restart.
 - Under **Per-domain traffic**, select **count** for volume or **share** to
   compare each site's mix of decisions on the same scale.
 
+![Activity charts showing decision trends, proof-of-work outcomes and per-domain traffic](/dashboard-activity.png)
+
 For total HTTP traffic, including requests Angie serves directly, see
 [Server traffic](#server-traffic-angie-api).
 
@@ -103,7 +110,7 @@ Rank the IPs, hosts, paths, reason categories, User-Agents and countries behind
 recent non-allow decisions. Click an IP to look it up or a category to filter
 **Recent decisions**.
 
-![World map of recent non-allow decisions, ranked offender tables, and crawler feeds](/dashboard-map.png)
+![Top Offenders with a world map and six rankings for recent non-allow decisions](/dashboard-map.png)
 
 #### World map
 
