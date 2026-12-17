@@ -587,23 +587,15 @@ docker-release:
 docs-deploy:
   stage: deploy
   image: node:26@sha256:f8e5d4bb28fa55c74f1345166a082a10b7c68f22304350c1ce0d18358ae94996
-  # A deployment job: cancelling it once the artifact webhook has fired would
-  # leave angieguardian.org mid-publish. Two docs commits in quick succession
-  # both deploy, in order, rather than the first being killed.
+  # Let an active deployment finish once the artifact webhook can fire.
   interruptible: false
   cache:
     key: vitepress
     paths:
       - docs/node_modules/
-  # Only redeploy when the site (or this job's own definition) actually
-  # changes, so a Go-only commit does not rebuild and re-publish an identical
-  # site. `.gitlab-ci.yml` is watched too: without it, a change to the build
-  # steps below would never reach production.
+  # Every push must pick up docs from any superseded pipeline.
   rules:
-    - if: $CI_PROJECT_NAMESPACE == "melroy" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      changes:
-        - docs/**/*
-        - .gitlab-ci.yml
+    - if: $CI_PIPELINE_SOURCE == "push" && $CI_PROJECT_NAMESPACE == "melroy" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - cd docs
     - npm ci
