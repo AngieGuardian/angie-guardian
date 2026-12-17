@@ -302,8 +302,8 @@ func TestAssetsGatedOnDashboard(t *testing.T) {
 }
 
 // TestDashboardHealthSurface pins the degraded-state surface the enriched
-// /admin/stats payload feeds: the banner, the Store KPI tile and the System
-// health card. The IDs are the contract between dashboard.html's markup and
+// /admin/stats payload feeds: the banner, summary, metrics and component checks.
+// The IDs are the contract between dashboard.html's markup and
 // its script, so a rename in one half must not pass silently.
 func TestDashboardHealthSurface(t *testing.T) {
 	page, err := web.FS.ReadFile("dashboard.html")
@@ -312,12 +312,9 @@ func TestDashboardHealthSurface(t *testing.T) {
 	}
 	for _, id := range []string{
 		"health-banner", // "store unreachable, failing open" / amber degradation
-		"t-store-tile",  // the Store KPI tile wrapper (hidden on an old server)
-		"t-store",       // up / DOWN
-		"t-store-sub",   // backend + how long ago it was checked
-		"health-h2",     // System health heading
-		"health-card",   // the card itself
-		"health-rows",   // one row per component
+		"health-link", "health-view", "health-missing",
+		"health-summary", "health-title", "health-count", "health-time",
+		"health-stats", "health-components", "check-list",
 	} {
 		if !bytes.Contains(page, []byte(`id="`+id+`"`)) {
 			t.Errorf("dashboard is missing the %q element the health surface renders into", id)
@@ -327,7 +324,7 @@ func TestDashboardHealthSurface(t *testing.T) {
 		}
 	}
 
-	// Against a server that predates this payload the three surfaces must hide
+	// Against a server that predates this payload the detailed view must hide
 	// rather than throw, the same defensive style as the dist/offenders fetches.
 	if !bytes.Contains(page, []byte("const h = stats.health;")) ||
 		!bytes.Contains(page, []byte("if (!h) {")) {
@@ -343,7 +340,7 @@ func TestDashboardHealthSurface(t *testing.T) {
 	// GET /admin/blocks is the only fetch on this page that reaches the store,
 	// so it 500s during exactly the outage the health surface exists to report.
 	// If it is allowed to reject the refresh, the whole dashboard blanks and
-	// the banner, tile and card are never drawn. It must be caught.
+	// the health banner and checks are never drawn. It must be caught.
 	blocks := bytes.Index(page, []byte(`api("/admin/blocks?limit=1000")`))
 	if blocks < 0 {
 		t.Fatal("dashboard no longer fetches /admin/blocks; update this guard")
@@ -484,7 +481,8 @@ func TestDashboardOffenderSurface(t *testing.T) {
 	for _, needle := range []string{
 		`data.user_agents || []`, `data.hosts || []`, `r.key || "(empty)"`,
 		`new Intl.DisplayNames(["en"], { type: "region" })`, `countryName(r.key)`,
-		`grid-template-columns: repeat(3, minmax(0, 1fr))`,
+		`[data-page="offenders"] #offenders {`,
+		`grid-template-columns: repeat(auto-fit, minmax(max(30%, min(100%, 390px)), 1fr))`,
 	} {
 		if !bytes.Contains(page, []byte(needle)) {
 			t.Errorf("dashboard offender surface missing %q", needle)

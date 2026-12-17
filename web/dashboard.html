@@ -39,7 +39,7 @@
     --series-4: #CC79A7; --series-5: #56B4E9; --series-6: #E69F00;
   }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       --plane: #0b1016; --surface: #151d27; --rail-bg: #080f18; --rail-edge: #38485b;
       --ink: #ffffff; --ink-2: #c1cddd; --muted: #a1aec0; --accent: #42d9a8; --amber-text: #f5b54b; color-scheme: dark;
     --critical: #ff686f; --warning: #f5b54b; --good: #34d399; --critical-deep: #ff8585;
@@ -374,10 +374,14 @@
     background: color-mix(in srgb, var(--action-color) 15%, var(--surface));
     border-color: color-mix(in srgb, var(--action-color) 32%, var(--grid));
   }
-  #shade { display: none; }
+  #shade, #close-menu { display: none; }
+  .page-heading, .header-actions { display: contents; }
+  html { scroll-padding-top: 110px; }
+  .tablewrap { scroll-padding-top: 42px; }
+  .tablewrap :focus-visible { outline-offset: -1px; }
   header { position: sticky; top: 0; z-index: 5; min-height: 72px; padding: 12px var(--pad);
     margin: 0 calc(-1 * var(--pad)) 24px; background: var(--surface); border-bottom: 1px solid var(--grid); }
-  #menu { padding: 7px; display: flex; }
+  #menu { padding: 7px; display: grid; place-items: center; }
   #page-title { font-size: 23px; letter-spacing: -.6px; margin-right: auto; outline: none; }
   #health-link { color: var(--accent); background: var(--tint); font-size: 13px; font-weight: 600;
     display: flex; align-items: center; border-radius: 20px; padding: 5px 11px; text-decoration: none; }
@@ -413,21 +417,22 @@
   .rankings .tablewrap td:first-child { padding-bottom: 12px; }
   .chart-card .label { font-size: 16px; font-weight: 600; color: var(--ink); gap: 8px; flex-wrap: wrap; }
   .chart-card.solve-card { padding: 0; overflow: hidden; }
-  .solve-card:not([hidden]) { display: flex; flex-direction: column; }
-  .solve-card .tablewrap { flex: 1 0 auto; }
-  .solve-card table { height: 100%; max-height: 15rem; }
-  .solve-card thead { height: 1px; }
+  /* Keep the native table height so refreshes never compress the heading. */
+  @media (min-width: 721px) {
+    #card-solve-domains:has(tbody tr:nth-child(3)) + #card-solve-clients:has(tbody tr:nth-child(2):last-child) td {
+      padding-block: 24px;
+    }
+  }
   .solve-card .label { padding: 16px 20px; }
   .solve-card .label > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
   .solve-card svg { color: var(--ink-2); }
   .solve-card .tablewrap { border: 0; border-top: 1px solid var(--grid); border-radius: 0; box-shadow: none; }
-  .solve-card :is(th,td) { padding-inline: 20px; }
+  .solve-card :is(th,td) { padding-inline: clamp(8px, 3%, 20px); }
   .solve-card :is(th,td):not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .solve-card td { padding-block: 13px; }
   #solve-clients td:first-child { text-transform: capitalize; }
   @media (max-width: 600px) {
     .solve-card .label { padding: 14px; }
-    .solve-card :is(th,td) { padding-inline: 9px; }
   }
   .chart-card .meta { font-weight: 400; font-size: 12px; }
   .chart-group-head { border: 0; padding: 0; align-items: center; margin-top: 20px; }
@@ -514,11 +519,11 @@
   #traffic-metrics { display: grid; grid-template-columns: 30% 1fr; gap: 24px; }
   #traffic-metrics > div:first-child { padding-right: 24px; border-right: 1px solid var(--grid); }
   #traffic-rate { margin-top: 5px; font-size: 26px; letter-spacing: -.03em; }
-  #traffic-rate svg { flex: 1; min-width: 0; height: 38px; color: var(--accent); }
+  #traffic-rate svg { flex: 1; width: 0; min-width: 0; height: 38px; color: var(--accent); }
   #response-bar { display: flex; background: var(--grid); height: 9px; border-radius: 6px; overflow: hidden; margin: 9px 0; }
   #response-counts { justify-content: space-between; flex-wrap: wrap; font-size: 13px; }
   @media (max-width: 1050px) {
-    #traffic-metrics { grid-template-columns: 1fr; gap: 16px; }
+    #traffic-metrics { grid-template-columns: minmax(0,1fr); gap: 16px; }
     #traffic-metrics > div:first-child { border: 0; padding: 0; }
     #traffic-rate svg { max-width: 260px; margin-left: auto; }
   }
@@ -540,15 +545,27 @@
   .tablewrap:has(#decisions) th:nth-last-child(2) { display: none; }
   #decisions td.geo-detail, #dec-geo { display: none; }
   .inspect { color: var(--accent); padding: 4px 10px; }
-  #inspector { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(460px,100%); max-width: none;
-    color: var(--ink); background: var(--surface); border: 0; padding: 24px; overflow-wrap: anywhere; }
-  #inspector::backdrop { background: #05132266; }
-  #inspector form { float: right; }
-  #inspector h2 { margin-top: 0; }
+  #inspector { margin: 0 0 0 auto; height: 100dvh; max-height: none; width: min(460px, 100% - 32px); max-width: none;
+    color: var(--ink); background: var(--surface); border: 0; overflow-wrap: anywhere;
+    overscroll-behavior: contain; scroll-padding-top: 76px; padding: 0 clamp(16px,4vw,24px) 24px; }
+  dialog::backdrop { background: #05132266; }
+  body:has(dialog[open]) { overflow: hidden; }
+  .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    position: sticky; top: 0; background: var(--surface); padding-block: 14px; border-bottom: 1px solid var(--grid); }
+  .dialog-heading h2 { margin: 0; }
+  #chart-values { color: var(--ink); background: var(--surface); border: 1px solid var(--grid);
+    width: min(760px, 94vw); max-height: 85dvh; padding: 0 16px 16px; border-radius: 12px; }
+  #chart-values .tablewrap { border: none; border-radius: 0; max-height: 62dvh; }
+  #chart-values thead th { position: sticky; top: 0; }
+  #chart-values :is(th,td):not(:first-child) { text-align: right; }
+  .chart-data { display: inline-grid; place-items: center; padding: 4px; margin-left: 6px; vertical-align: middle;
+    color: var(--muted); border: none; background: transparent; }
+  .chart-data:hover { color: var(--accent); }
   #detail h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin: 18px 0 5px; }
   #detail button { margin: 16px 8px 0 0; }
   #detail a { color: var(--accent); }
   @media (min-width: 901px) {
+    #rail nav strong:first-child { margin-top: 0; }
     #app.compact { --rail: 76px; }
     .compact #rail span,.compact #rail strong { display: none; }
     .compact nav a { justify-content: center; margin: 6px 0; }
@@ -561,26 +578,59 @@
   }
   @media (max-width: 900px) {
     #app { margin: 0; }
+    body:has(#app.open) { overflow: hidden; }
+    #rail { overscroll-behavior: contain; }
+    #close-menu { display: grid; place-items: center; position: absolute; right: 10px; top: 16px; }
+    #rail :is(a,button), #menu, #pause, #reload, #interval { min-height: 42px; min-width: 42px; }
     #app:not(.open) #rail { display: none; }
     .open #shade { display: block; position: fixed; inset: 0; background: #05132266; z-index: 7; border: 0; border-radius: 0; }
     [data-pages="overview"] .tiles { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
     .split { grid-template-columns: minmax(0,1fr); }
   }
   @media (max-width: 720px) {
-    header { gap: 6px; margin-bottom: 14px; }
+    html { scroll-padding-top: 124px; }
+    header { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; padding-block: 9px; margin-bottom: 14px; }
+    .page-heading { display: grid; line-height: 1.25; }
     #page-title { font-size: 18px; }
-    #refreshed { order: 0; }
+    #refreshed { font-size: 12px; }
+    .header-actions { display: flex; grid-column: 1 / -1; gap: 8px; }
+    #interval, #pause, #reload { flex: 1 0 auto; padding-inline: 6px; gap: 5px; }
+    #interval { flex-grow: 2; }
+    .toolbar:has(#f-action) { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+    #f-action, #f-limit { min-width: 0; width: 100%; padding-inline: 5px; }
+    #f-text { grid-column: span 2; min-width: 0; width: 100%; }
+    #f-count { grid-column: 1 / -1; }
+    #geomap-card .geomap-tools { flex-wrap: wrap; }
+    #health-link { justify-self: end; }
+    .toolbar input:not([type=checkbox]) { font-size: 16px; }
+    .toolbar button, .toolbar select, .toolbar input:not([type=checkbox]), #inspector button { min-height: 40px; }
+    .tablewrap:has(#decisions) { max-height: none; }
+    .inspect { min-height: 36px; }
+    .solve-card :is(th,td) { padding-inline: 6px; }
+    :is(#latest,#decisions) .chip { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    @media (max-width: 380px) {
+      #reload span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+      #reload { flex: 0 0 46px; }
+      #health-link { padding-inline: 7px; }
+    }
     .charts.even { grid-template-columns: minmax(0,1fr); }
     .tile .icon { display: none; }
     .tile .value { font-size: 26px; }
     .tile .label { font-size: 12px; }
-    .tablewrap:has(#decisions) thead,#latest thead { display: none; }
+    .tablewrap:has(#decisions) thead,#latest thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
     :is(#latest,.tablewrap:has(#decisions)) :is(table,tbody) { display: block; }
-    #latest tbody tr,#decisions tr { display: grid; grid-template-columns: 1fr 1fr auto;
+    #latest tbody tr,#decisions tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) auto;
       gap: 6px; padding: 12px; border-bottom: 1px solid var(--grid); align-items: center; }
     :is(#latest,#decisions) td { padding: 0; border: 0; min-width: 0; max-width: none; }
     :is(#latest,#decisions) td:last-child { grid-column: 3; grid-row: 1; }
-    :is(#latest,#decisions) td:nth-last-child(3) { grid-column: span 2; }
+    :is(#latest,#decisions) td:nth-child(n+3):not(:last-child) { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+    :is(#latest,#decisions) td a { display: inline-block; min-height: 24px; max-width: 100%; }
+    :is(#latest,#decisions) td.time { font-size: 12px; }
+  }
+
+  @media (max-width: 720px) and (max-height: 500px) {
+    header { position: static; }
+    html { scroll-padding-top: 12px; }
   }
 
   /* Health */
@@ -645,6 +695,7 @@
 <main id="app" hidden>
   <aside id="rail">
     <h1><svg class="logo" viewBox="0 0 2000 2000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg1"><stop style="stop-color:#3cc89e" offset="0"/><stop style="stop-color:#239a70" offset="0.9855147"/></linearGradient><linearGradient xlink:href="#lg1" id="lg2" x1="705.46222" y1="309.95483" x2="1323.8979" y2="1698.9841" gradientUnits="userSpaceOnUse" gradientTransform="matrix(1.0556706,0,0,1.0556706,-56.487822,-55.919401)" xmlns:xlink="http://www.w3.org/1999/xlink"/></defs><path d="m 1783.3295,40.874597 -213.5229,-9.976302 c -218.1729,0 -892.07648,0.108647 -1110.24935,0.108647 l -213.53509,9.98836 C 231.50475,125.23777 183.411,484.82927 236.4083,897.6717 c 53.56488,417.1301 212.89492,921.7273 778.4366,1080.3689 v -0.2174 c 565.2761,-158.7261 724.5578,-663.2147 778.0984,-1080.26015 53.0094,-412.8425 4.9158,-772.44603 -9.6138,-856.688498" style="fill:url(#lg2);fill-rule:nonzero;stroke:none"/><path d="m 1483.7942,876.37866 c -35.417,281.09314 -86.8873,561.00964 -458.6686,669.77044 C 653.34422,1437.3883 596.70846,1168.7544 561.30476,887.65959 526.12697,608.35847 546.92264,399.18802 556.55464,342.19242 l 92.34195,-9.41001 c 144.85971,0 592.14771,-0.0816 736.99601,-0.0816 l 89.6375,7.60518 c 9.632,57.00724 42.4282,257.92391 7.2408,537.23838 m 87.8559,-621.25219 -186.3844,-12.35624 c -159.4283,0 -577.55618,0.0815 -736.99598,0.0815 l -186.38434,12.35633 c 0,0 -46.53006,311.56243 -6.60118,629.20943 23.52335,187.2862 63.13074,345.0976 141.64516,469.0814 98.94957,156.3018 238.95306,277.9454 419.66594,324.1877 180.7017,-46.2423 321.0611,-167.9677 420.0221,-324.2698 78.5145,-123.9837 124.1836,-281.8067 147.7184,-469.06947 39.9173,-317.65872 -12.6857,-629.22123 -12.6857,-629.22123" style="fill:#beebdd;fill-rule:nonzero;stroke:none"/></svg><span>Guardian</span></h1>
+    <button id="close-menu" aria-label="Close navigation"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
     <nav aria-label="Dashboard">
       <strong>Monitoring</strong>
       <a href="#overview" title="Overview"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg><span>Overview</span></a>
@@ -669,21 +720,25 @@
   <button id="shade" aria-label="Close navigation" tabindex="-1"></button>
   <header>
     <button id="menu" aria-label="Toggle navigation" aria-controls="rail"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
-    <strong id="page-title" tabindex="-1">Overview</strong>
+    <div class="page-heading">
+      <strong id="page-title" role="heading" aria-level="1" tabindex="-1">Overview</strong>
+      <span class="meta" id="refreshed"></span>
+    </div>
     <a id="health-link" href="#health" hidden></a>
-    <span class="meta" id="refreshed"></span>
-    <select id="interval" aria-label="Refresh interval" title="Auto-refresh interval">
-      <option value="2000">Refresh: 2s</option>
-      <option value="5000" selected>Refresh: 5s</option>
-      <option value="10000">Refresh: 10s</option>
-      <option value="30000">Refresh: 30s</option>
-      <option value="60000">Refresh: 60s</option>
-      <option value="0">Refresh: off</option>
-    </select>
-    <button id="pause"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg><span id="pause-label">Pause</span></button>
-    <!-- Embedded servers can omit reload support. -->
-    <button id="reload" hidden
-            title="Re-read guardian.yaml and apply it, after checking what a reload would actually change"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span>Reload Config</span></button>
+    <div class="header-actions">
+      <select id="interval" aria-label="Refresh interval" title="Auto-refresh interval">
+        <option value="2000">Refresh: 2s</option>
+        <option value="5000" selected>Refresh: 5s</option>
+        <option value="10000">Refresh: 10s</option>
+        <option value="30000">Refresh: 30s</option>
+        <option value="60000">Refresh: 60s</option>
+        <option value="0">Refresh: off</option>
+      </select>
+      <button id="pause"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 5v14M17 5v14"/></svg><span id="pause-label">Pause</span></button>
+      <!-- Embedded servers can omit reload support. -->
+      <button id="reload" hidden
+              title="Re-read guardian.yaml and apply it, after checking what a reload would actually change"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span>Reload Config</span></button>
+    </div>
   </header>
 
   <div id="attack-banner" role="status" hidden
@@ -884,10 +939,10 @@
       title="Docs: blocking, unblocking and TTL backoff"
       aria-label="Documentation: blocking and unblocking IPs">i</a></h2>
   <form id="block-form" class="toolbar">
-    <input id="block-ip" placeholder="IP to block" required>
+    <input id="block-ip" aria-label="IP to block" placeholder="IP to block" required>
     <input id="block-ttl" placeholder="TTL (24h)" size="8"
            title="Accepts s, m, h, d, w, mon, y (e.g. 30m, 12h, 30d, 1y). Default 24h.">
-    <input id="block-reason" placeholder="reason" size="16" maxlength="200">
+    <input id="block-reason" aria-label="Block reason" placeholder="reason" size="16" maxlength="200">
     <button type="submit" class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block IP</button>
     <span class="err" id="block-err"></span>
   </form>
@@ -946,7 +1001,7 @@
       </label>
       <input id="lu-block-ttl" placeholder="TTL (24h)" size="8"
              title="Accepts s, m, h, d, w, mon, y (e.g. 30m, 12h, 30d, 1y). Default 24h." hidden>
-      <input id="lu-block-reason" placeholder="reason" size="14" maxlength="200" hidden>
+      <input id="lu-block-reason" aria-label="Block reason" placeholder="reason" size="14" maxlength="200" hidden>
       <button type="button" id="lu-block" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block</button>
       <span class="err" id="lu-err"></span>
     </div>
@@ -1440,9 +1495,18 @@
     </table>
   </div>
   </section>
-  <dialog id="inspector" aria-labelledby="detail-heading">
-    <form method="dialog"><button>Close</button></form>
-    <h2 id="detail-heading">Decision Details</h2>
+  <dialog id="chart-values" aria-labelledby="values-heading" closedby="any">
+    <div class="dialog-heading">
+      <h2 id="values-heading"></h2>
+      <form method="dialog"><button>Close</button></form>
+    </div>
+    <div class="tablewrap" tabindex="0"></div>
+  </dialog>
+  <dialog id="inspector" aria-labelledby="detail-heading" closedby="any">
+    <div class="dialog-heading">
+      <h2 id="detail-heading">Decision Details</h2>
+      <form method="dialog"><button>Close</button></form>
+    </div>
     <div id="detail"></div>
   </dialog>
 </main>
@@ -1669,6 +1733,48 @@
   // place each tick; never new Chart() per tick (that leaks + flickers). All
   // series come from data render() already fetched, no extra requests. ---
   const charts = {};
+
+  // Offer a keyboard-readable snapshot of each plot, independent of hover tooltips.
+  const valuesPanel = $("chart-values");
+  for (const canvas of document.querySelectorAll(".chart-card canvas")) {
+    const heading = canvas.closest(".chart-card").querySelector(".label > span");
+    const title = heading.textContent.trim();
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", title);
+    const button = el("button", "chart-data");
+    button.title = "View data table for " + title;
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-haspopup", "dialog");
+    const icon = $("menu").querySelector("svg").cloneNode(true);
+    icon.querySelector("path").setAttribute("d", "M3 4h18v16H3zM3 10h18M3 15h18M10 10v10");
+    button.append(icon);
+    heading.append(button);
+    button.onclick = () => {
+      const chart = charts[canvas.id];
+      if (!chart) return;
+      const {labels, datasets} = chart.data;
+      const units = {"chart-angie-rate": "/s", "chart-angie-latency": " ms", "chart-angie-cache": "%",
+        "chart-domains": $("domains-mode").value === "share" ? "%" : ""};
+      const table = el("table");
+      const axis = chart.options.scales?.x?.title?.text;
+      table.createTHead().append(row(el("th", "", axis || (chart.config.type === "line" ? "Time" : "Label")),
+        ...datasets.map(series => el("th", "", series.label || "Value"))));
+      const body = table.createTBody();
+      labels.forEach((label, i) => {
+        const cells = datasets.map(series => {
+          const point = series.data[i];
+          const value = canvas.id === "chart-geomap" ? point.value : point;
+          return td("num", value == null ? "–" : value.toLocaleString() + (units[canvas.id] || ""));
+        });
+        body.append(row(td("wrap", label), ...cells));
+      });
+      $("values-heading").textContent = title;
+      const wrap = valuesPanel.querySelector(".tablewrap");
+      wrap.replaceChildren(table);
+      valuesPanel.showModal();
+      wrap.scrollTo(0,0);
+    };
+  }
 
   // Chart.js stores a legend click's visibility on the current dataset object.
   // We replace those objects on every refresh, so keep the choice separately,
@@ -1945,7 +2051,7 @@
     animation: false, // live dashboard: no per-tick tweening
     interaction: { intersect: false, mode: "index" },
     scales: {
-      x: { stacked, grid: { color: c.grid }, ticks: { color: c.muted, maxRotation: 0, autoSkip: true } },
+      x: { stacked, grid: { color: c.grid }, ticks: { color: c.muted, maxRotation: 0, autoSkip: true, autoSkipPadding: 16 } },
       y: { stacked, beginAtZero: true, grid: { color: c.grid },
            ticks: { color: c.muted, precision: 0 } },
     },
@@ -2150,7 +2256,7 @@
       options: {
         responsive: true, maintainAspectRatio: false, animation: false,
         scales: {
-          x: { grid: { display: false }, ticks: { color: c.muted, maxRotation: 0, autoSkip: true },
+          x: { grid: { display: false }, ticks: { color: c.muted, maxRotation: 0, autoSkip: true, autoSkipPadding: 16 },
                title: { display: !!xTitle, text: xTitle || "", color: c.muted } },
           y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.muted, precision: 0 },
                title: { display: !!yTitle, text: yTitle || "", color: c.muted } },
@@ -3261,7 +3367,7 @@
           interaction: { intersect: false, mode: "index" },
           scales: {
             x: { stacked: true, grid: { color: cc.grid },
-                 ticks: { color: cc.muted, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 } },
+                 ticks: { color: cc.muted, maxRotation: 0, autoSkip: true, autoSkipPadding: 16, maxTicksLimit: 8 } },
             // No precision:0 here: a quiet site runs at fractions of a request
             // per second, and rounding the axis would flatten it to zero.
             y: { stacked: true, beginAtZero: true, grid: { color: cc.grid },
@@ -3577,13 +3683,22 @@
   const navigation = [...document.querySelectorAll("#rail nav a")];
   const narrow = matchMedia("(max-width: 900px)");
   const shell = $("app");
+  const setDrawer = open => {
+    shell.classList.toggle("open", open);
+    for (const child of shell.children) {
+      if (child.id !== "rail" && child.id !== "shade") child.inert = open;
+    }
+  };
   const closeMenu = () => {
-    shell.classList.remove("open");
+    if (shell.classList.contains("open")) {
+      setDrawer(false);
+      $("menu").focus({preventScroll:true});
+    }
     $("menu").setAttribute("aria-expanded", String(!narrow.matches && !shell.classList.contains("compact")));
   };
   $("menu").onclick = () => {
     if (narrow.matches) {
-      shell.classList.add("open");
+      setDrawer(true);
       $("menu").setAttribute("aria-expanded", "true");
       $("rail").querySelector("[aria-current]").focus();
     } else {
@@ -3591,12 +3706,17 @@
       closeMenu();
     }
   };
-  $("shade").onclick = closeMenu;
+  $("close-menu").onclick = $("shade").onclick = closeMenu;
   narrow.addEventListener("change", closeMenu);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && shell.classList.contains("open")) {
-      closeMenu();
-      $("menu").focus();
+    if (!shell.classList.contains("open")) return;
+    if (e.key === "Escape") closeMenu();
+    if (e.key === "Tab") {
+      const first = $("close-menu"), last = $("logout");
+      if (document.activeElement === (e.shiftKey ? first : last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
     }
   });
 
@@ -3620,6 +3740,7 @@
     }
     $("page-title").textContent = active.title;
     document.title = active.title + " | Guardian";
+    if (valuesPanel.open) valuesPanel.close();
     if ($("inspector").open) $("inspector").close();
     closeMenu();
     window.scrollTo(0, 0);
@@ -3691,6 +3812,17 @@
     });
   };
 
+  // Older browsers route backdrop clicks to the dialog without light dismissal.
+  for (const dialog of [valuesPanel, $("inspector")]) {
+    if ("closedBy" in dialog) continue;
+    dialog.addEventListener("click", e => {
+      if (e.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX > rect.right ||
+          e.clientY < rect.top || e.clientY > rect.bottom) dialog.close();
+    });
+  }
+
   const inspectDecision = (d) => {
     const panel = $("inspector");
     const detail = $("detail");
@@ -3728,6 +3860,7 @@
   const decisionRow = (d, cells) => {
     const more = td(null, "");
     const button = el("button", "inspect", "View");
+    button.setAttribute("aria-label", "View decision for " + d.ip + " at " + new Date(d.time).toLocaleTimeString());
     button.onclick = () => inspectDecision(d);
     more.append(button);
     const tr = row(...cells, more);
@@ -4610,7 +4743,11 @@
     lastDecisionTruncated = Boolean(decisions.truncated);
     lastChartDecisions = chartDecisions.decisions;
     lastDecisionWindow = chartDecisions.window;
-    renderDecisions();
+    // Keep the keyboard target in place while reading a row or its dialog.
+    // Other live metrics continue updating on schedule.
+    if (!$("inspector").open && !document.querySelector(":is(#latest,#decisions) :focus-visible")) {
+      renderDecisions();
+    }
 
     // Keep an open lookup current: re-check block status and intel alongside
     // the tick and re-scan the freshly fetched ring. Best-effort like the
@@ -4864,6 +5001,7 @@
     });
   };
   const logout = (msg) => {
+    valuesPanel.close();
     $("inspector").close();
     $("detail").replaceChildren();
     closeMenu();
@@ -4885,6 +5023,8 @@
     $("reload").hidden = true;
     $("app").hidden = true; $("gate").hidden = false;
     $("gate-err").textContent = msg || "";
+    $("token-input").value = "";
+    $("token-input").focus();
   };
 
   $("token-form").addEventListener("submit", async (e) => {
