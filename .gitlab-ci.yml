@@ -135,7 +135,7 @@ govulncheck:
 alerts:
   stage: test
   image:
-    name: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    name: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     entrypoint: [""]
   cache: []
   script:
@@ -148,7 +148,7 @@ alerts:
 # Pages deploy on main. VitePress link checking runs as part of the build.
 docs:
   stage: test
-  image: node:26@sha256:f8e5d4bb28fa55c74f1345166a082a10b7c68f22304350c1ce0d18358ae94996
+  image: node:26.15.0@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
   cache:
     key: vitepress
     paths:
@@ -586,7 +586,7 @@ docker-release:
 # (no DOCS_BASE override, unlike the old Pages subpath build).
 docs-deploy:
   stage: deploy
-  image: node:26@sha256:f8e5d4bb28fa55c74f1345166a082a10b7c68f22304350c1ce0d18358ae94996
+  image: node:26.15.0@sha256:dbb2466ce9312874d6fb2e7424c0b85a11ba3da17d1c322d0760c78c47d031ff
   # Let an active deployment finish once the artifact webhook can fire.
   interruptible: false
   cache:
