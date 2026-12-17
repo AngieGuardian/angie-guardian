@@ -158,7 +158,17 @@
   /* World map: full-width card sitting above the offender tables. */
   #geomap-card { grid-template-columns: 1fr; margin-bottom: 0.75rem; }
   #geomap-card .geomap-tools { display: flex; align-items: center; gap: 0.6rem; }
-  #geomap-card .geomap-help { margin-top: 0.25rem; }
+  .response-heading, .geomap-help { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+  .response-heading { font-size:13px; font-weight:600; }
+  .geomap-help { margin-top:10px; }
+  .geomap-help span { display:inline-flex; align-items:center; gap:5px; }
+  .geomap-help .icon { width:15px; height:15px; }
+  .geomap-help kbd { border:1px solid var(--grid); background:var(--plane); color:var(--ink-2);
+    border-radius:4px; padding:1px 5px; font:inherit; }
+  .geomap-help .touch-hint { display:none; }
+  @media (any-pointer: coarse) { .geomap-help .touch-hint { display:inline-flex; } }
+  @media (hover: none) and (pointer: coarse) { .geomap-help .mouse-hint { display:none; } }
+  .metric-note { display:inline-block; margin-inline-start:10px; }
   #geomap-reset { padding: 0.12rem 0.5rem; font-size: 0.75rem; }
   #chart-geomap { cursor: grab; touch-action: none; }
   #chart-geomap:active { cursor: grabbing; }
@@ -330,7 +340,7 @@
   nav a { border-radius: 8px; padding: 10px 12px; color: var(--ink); text-decoration: none; margin-bottom: 3px; }
   nav a:hover { background: var(--grid); }
   tbody tr:hover { background: var(--plane); }
-  nav a[aria-current] { box-shadow: inset 3px 0 var(--accent); background: var(--tint); color: var(--accent); font-weight: 650; }
+  nav a[aria-current] { background: var(--tint); color: var(--accent); font-weight: 650; }
   .icon { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75;
     stroke-linejoin: round; stroke-linecap: round; flex: none; }
   .utilities { display: grid; gap: 8px; padding-top: 24px; margin-top: auto; }
@@ -508,6 +518,45 @@
     :is(#latest,#decisions) td:nth-last-child(3) { grid-column: span 2; }
   }
 
+  /* Health */
+  #health-summary, .component h3, .check-row, .health-stat { display:flex; align-items:center; gap:10px; }
+  #health-summary { padding:16px 20px; border:1px solid color-mix(in srgb,var(--tone) 35%,var(--grid));
+    background:color-mix(in srgb,var(--tone) 8%,var(--surface)); border-radius:12px; margin-bottom:16px; flex-wrap:wrap; }
+  #health-summary strong { font-size:17px; }
+  .clock-label { display:inline-flex; align-items:center; gap:5px; }
+  .clock-label .icon { width:15px; height:15px; }
+  #health-summary.Unavailable .clock-label { display:none; }
+  .Healthy { --tone:var(--good); }
+  .Degraded { --tone:var(--warning); }
+  .Critical { --tone:var(--critical); }
+  .Observing,.Unavailable { --tone:var(--muted); }
+  #health-summary::before,.health-state::before { content:""; display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--tone); }
+  .health-state { font-size:12px; font-weight:600; margin-left:auto; white-space:nowrap; color:var(--ink-2); }
+  .health-state::before { margin-right:6px; }
+  #health-stats,#health-components { display:grid; gap:14px; grid-template-columns:repeat(4,minmax(0,1fr)); }
+  #health-components { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .health-stat .icon,.component .icon { color:var(--accent); }
+  .health-stat strong { font-size:23px; display:block; overflow-wrap:anywhere; }
+  .component h3 { margin:0 0 12px; font-size:16px; flex-wrap:wrap; }
+  .component dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 12px; margin:0; font-size:13px; }
+  .component dt { color:var(--muted); }
+  .component dd { margin:0; text-align:right; font-weight:500; overflow-wrap:anywhere; }
+  .component p { margin:10px 0 0; overflow-wrap:anywhere; font-size:13px; }
+  #health-view { font-variant-numeric:tabular-nums; }
+  .check-row { margin:8px 0; font-size:13px; }
+  .check-row > span:first-child { width:130px; }
+  .check-row .health-state { width:90px; }
+  .check-track { display:grid; flex:1; grid-template-columns:repeat(60,1fr); gap:3px; }
+  .check-track i { height:16px; border-radius:3px; background:var(--tone,var(--grid)); }
+  .check-track i:hover { outline:1px solid var(--ink); }
+  @media(max-width:1250px) {
+    #health-components,#health-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  }
+  @media(max-width:680px) {
+    #health-components,#health-stats { grid-template-columns:1fr; }
+    .check-row { flex-wrap:wrap; }
+    .check-track { order:3; flex-basis:100%; gap:1px; }
+  }
 </style>
 </head>
 <body>
@@ -632,7 +681,7 @@
         </div>
       </div>
       <div>
-        <div class="meta">HTTP Responses · Since Angie Started</div>
+        <div class="response-heading">HTTP Responses <span class="meta clock-label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Since Angie started</span></div>
         <div id="response-bar" aria-hidden="true"></div>
         <div id="response-counts"></div>
       </div>
@@ -640,33 +689,24 @@
   </div>
   </section>
   <section data-pages="health" hidden>
-  <div class="tiles">
-    <div class="tile"><div class="label">Top reason</div>
-      <div class="value text" id="t-reason">–</div>
-      <div class="sub" id="t-reason-n"></div></div>
-    <!-- Store readiness. Shown healthy too, so the tile is a state readout
-         rather than a failure-only indicator. -->
-    <div class="tile" id="t-store-tile" hidden><div class="label">Store</div>
-      <div class="value text" id="t-store">–</div>
-      <div class="sub" id="t-store-sub"></div></div>
+  <p class="meta" id="health-missing">Waiting for health data…</p>
+  <div id="health-view" hidden>
+    <div id="health-summary">
+      <strong id="health-title"></strong>
+      <span class="meta" id="health-count"></span>
+      <span class="meta clock-label">
+        <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span id="health-time"></span>
+      </span>
+    </div>
+    <div id="health-stats"></div>
+    <h2>Component Health<a class="help" href="https://angieguardian.org/guide/admin#system-health"
+      target="_blank" rel="noopener noreferrer" aria-label="Component health documentation"
+      title="Since-start counters indicate degradation only when they increase between refreshes.">i</a></h2>
+    <div id="health-components"></div>
+    <h2>Health History <span class="meta" id="check-count"></span></h2>
+    <div class="chart-card" id="check-list"></div>
   </div>
-
-  <h2 id="health-h2" hidden>System Health
-    <span class="meta">(counters marked "since start" only count as degradation
-      when they move between refreshes)</span><a class="help"
-      href="https://angieguardian.org/guide/admin#system-health"
-      target="_blank" rel="noopener noreferrer"
-      title="Docs: reading the System health card"
-      aria-label="Documentation: System health">i</a></h2>
-  <div class="tablewrap" id="health-card" hidden>
-    <table>
-      <thead><tr><th title="Subsystem being probed">Component</th>
-                 <th title="Whether it is healthy right now">State</th>
-                 <th title="Supporting numbers, or the raw error">Detail</th></tr></thead>
-      <tbody id="health-rows"></tbody>
-    </table>
-  </div>
-
   </section>
 
   <section data-pages="diagnostics" hidden>
@@ -718,6 +758,7 @@
       <div id="mix"></div>
     </div>
     </div>
+    <p data-pages="activity" hidden>Top Reason <strong id="t-reason"></strong> <span class="meta" id="t-reason-n"></span></p>
     <div class="charts wide" data-pages="activity">
       <div class="chart-card">
         <div class="label"><span>Decisions by reason over time</span>
@@ -942,7 +983,12 @@
       <div class="label"><span>Geographic Activity</span>
         <span class="geomap-tools"><span class="meta" id="geomap-note"></span>
           <button id="geomap-reset" type="button" disabled>Reset view</button></span></div>
-      <div class="meta geomap-help" id="geomap-help"></div>
+      <div class="meta geomap-help" id="geomap-help">
+        <span class="mouse-hint"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6M7 10h6M10 7v6"/></svg><kbd>Ctrl</kbd> + scroll to zoom</span>
+        <span class="mouse-hint"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h20M12 2v20M5 9l-3 3 3 3M19 9l3 3-3 3M9 5l3-3 3 3M9 19l3 3 3-3"/></svg><kbd>Ctrl</kbd> + drag to pan</span>
+        <span class="touch-hint"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 9V3h6M3 3l7 7M21 15v6h-6M21 21l-7-7"/></svg>Pinch to zoom, drag to pan</span>
+        <span><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h18l-7 8v7l-4 2v-9z"/></svg>Select a shaded country to filter</span>
+      </div>
       <div class="canvas-wrap" style="height:270px;"><canvas id="chart-geomap"></canvas></div>
       <!-- Countries the atlas has no shape for (Hong Kong, Singapore, Malta,
            small island territories). Listed rather than dropped: they are
@@ -1448,7 +1494,7 @@
       d.bits ? d.bits + " difficulty bits" : null,
       d.argon2_memory_kib ? d.argon2_memory_kib + " KiB, " + d.argon2_iterations +
         (d.argon2_iterations === 1 ? " iteration" : " iterations") : null,
-    ].filter(Boolean).join(" · ");
+    ].filter(Boolean).join(", ");
     return cell;
   };
   // A Go zero time ("0001-01-01T00:00:00Z") means "never set", not an instant.
@@ -1595,9 +1641,7 @@
   );
   const geoModifier = macPlatform ? "meta" : "ctrl";
   const geoModifierLabel = macPlatform ? "Cmd" : "Ctrl";
-  $("geomap-help").textContent = geoModifierLabel +
-    "+wheel to zoom · " + geoModifierLabel +
-    "+drag to pan · touch: pinch and drag · click a shaded country to filter";
+  for (const key of $("geomap-help").querySelectorAll("kbd")) key.textContent = geoModifierLabel;
 
   const geoProjection = (chart) => chart?.scales?.projection;
   const geoOutline = (chart) => ({
@@ -2291,9 +2335,9 @@
       }
       const misses = Object.values(lastDist.anomaly_misses || {})
         .reduce((total, value) => total + value, 0);
-      $("chart-anomaly-n").textContent = Math.round(an.count) + " scored · " +
-        Object.entries(levels).map(([level, count]) => level + " " + Math.round(count)).join(" · ") +
-        (misses ? " · misses " + Math.round(misses) : "");
+      $("chart-anomaly-n").textContent = Math.round(an.count) + " scored, " +
+        Object.entries(levels).map(([level, count]) => level + " " + Math.round(count)).join(", ") +
+        (misses ? ", misses " + Math.round(misses) : "");
       histogramChart("chart-anomaly", an, cols.critical, "anomaly score", "requests");
     }
   };
@@ -2351,7 +2395,7 @@
   const geoText = (r) => {
     const place = [r.city, r.subdivision].filter(Boolean).join(", ");
     return [place, r.country, r.as_org || (r.asn ? "AS" + r.asn : "")]
-      .filter(Boolean).join(" · ");
+      .filter(Boolean).join(", ");
   };
   const geoCell = (r) => {
     const cell = td("wrap", geoText(r));
@@ -2556,7 +2600,7 @@
     const network = decision.as_org || (decision.asn ? "AS" + decision.asn : "");
     if (network) parts.push(el("span", null, network));
     parts.forEach((part, index) => {
-      if (index) cell.appendChild(el("span", null, " · "));
+      if (index) cell.appendChild(el("span", null, ", "));
       cell.appendChild(part);
     });
     // Match geoCell's qualification: the whole locality is approximate even
@@ -2719,7 +2763,7 @@
 
     const note = $("geomap-unmapped");
     note.hidden = unmapped.length === 0;
-    note.textContent = unmapped.length ? "Not on map: " + unmapped.join(" · ") : "";
+    note.textContent = unmapped.length ? "Not on map: " + unmapped.join(", ") : "";
 
     const max = Math.max(1, ...Object.values(byNum));
     $("geomap-note").textContent = "peak " + max;
@@ -3039,7 +3083,7 @@
     tile("ta-version", !!ang, ang ? String(ang.version || "?") : "",
       ang ? [ang.generation !== undefined ? "gen " + ang.generation : null,
         hasTime(ang.load_time) ? "reloaded " + relTime(ang.load_time) : null,
-      ].filter(Boolean).join(" · ") : "");
+      ].filter(Boolean).join(", ") : "");
     if (ang) {
       $("ta-version").title = [ang.address ? "on " + ang.address : null,
         ang.build_time ? "built " + new Date(ang.build_time).toLocaleDateString() : null,
@@ -3048,17 +3092,17 @@
     const conn = data.connections || null;
     const dropped = conn ? Number(conn.dropped) || 0 : 0;
     tile("ta-conns", !!conn, conn ? count(conn.active) : "",
-      conn ? count(conn.idle) + " idle · " + count(dropped) + " dropped" : "", dropped > 0);
+      conn ? count(conn.idle) + " idle, " + count(dropped) + " dropped" : "", dropped > 0);
     tile("ta-accepted", !!conn,
       conn ? perSec(rateOf("accepted", conn.accepted, at("connections"))) : "",
       conn ? count(conn.accepted) + " accepted since start" : "");
     tile("ta-req", zoneStats.length > 0, perSec(totalRate),
-      count(processing) + " in flight · " + count(totalReq) + " total");
+      count(processing) + " in flight, " + count(totalReq) + " total");
     tile("ta-peers", peers.length > 0, (peers.length - peersDown) + "/" + peers.length,
       peersDown ? peersDown + " down" : "all healthy", peersDown > 0);
     $("ta-peers").className = "value text" + (peersDown ? " down" : "");
     tile("ta-cache", cacheTotal > 0, pct(cacheServed / cacheTotal),
-      cacheStats.length + " caches · " + bytes(cacheStats.reduce((a, c) => a + c.size, 0)) + " stored");
+      cacheStats.length + " caches, " + bytes(cacheStats.reduce((a, c) => a + c.size, 0)) + " stored");
     $("angie-tiles").hidden = !["ta-version", "ta-conns", "ta-accepted", "ta-req",
       "ta-peers", "ta-cache"].some((id) => !$(id + "-tile").hidden);
 
@@ -3238,7 +3282,7 @@
       upsertChart("chart-angie-latency", (cc) => ({
         type: "bar",
         data: {
-          labels: shown.map((x) => x.up + " · " + x.addr),
+          labels: shown.map((x) => x.up + " / " + x.addr),
           datasets: [
             { label: "to header", data: shown.map((x) => Number(x.health.header_time) || 0),
               backgroundColor: cc.series[0], borderWidth: 0, borderRadius: 2, maxBarThickness: 12 },
@@ -3482,6 +3526,7 @@
     if (shell.dataset.page === "lookup" && page !== "lookup") clearLookup();
     if (page !== "lookup" && (params.has("ip") || params.has("request_id"))) setLookupURL(null);
     shell.dataset.page = page;
+    if (page === "health") paintHistory();
     for (const section of shell.querySelectorAll("[data-pages]")) {
       section.hidden = !section.dataset.pages.split(" ").includes(page);
     }
@@ -3490,7 +3535,7 @@
       else link.removeAttribute("aria-current");
     }
     $("page-title").textContent = active.title;
-    document.title = active.title + " · Guardian";
+    document.title = active.title + " | Guardian";
     if ($("inspector").open) $("inspector").close();
     closeMenu();
     window.scrollTo(0, 0);
@@ -3710,7 +3755,7 @@
     }
     const structured = action || FACET_KEYS.some(hasFacet);
     if (lastDecisionTruncated && structured) {
-      $("f-count").textContent = rows.length + " shown · " + lastDecisionMatched +
+      $("f-count").textContent = rows.length + " shown out of " + lastDecisionMatched +
         " ring matches (" + lastDecisions.length + " fetched)";
     } else if (structured || needle) {
       $("f-count").textContent = rows.length + " of " + lastDecisions.length;
@@ -3829,7 +3874,7 @@
         ? "1 block in the last 24h"
         : block.offenses + " blocks in the last 24h");
     }
-    return parts.join(" · ");
+    return parts.join(", ");
   }
 
   let lookupIP = null; // active lookup target, canonicalised once the backend answers
@@ -3999,7 +4044,7 @@
       if (seq !== lookupSeq) return;
       const d = result.decisions.find((row) => row.request_id === id);
       if (d) {
-        card.append(el("strong", "", d.action + " · " + d.reason),
+        card.append(el("strong", "", d.action + " — " + d.reason),
           el("p", "", new Date(d.time).toLocaleString()),
           el("p", "", d.method + " " + d.host + d.uri), ipLink(d.ip),
           el("p", "meta", "Request ID: " + id));
@@ -4059,35 +4104,96 @@
     return out;
   };
 
-  // ok === true renders green, false red, null "observing" (no verdict yet).
-  const statePill = (ok) => el("span",
-    "chip" + (ok === false ? " deny" : ok === true ? " on" : ""),
-    ok === false ? "degraded" : ok === true ? "ok" : "observing");
+  const healthChecks = [];
+  const healthIcons = [
+    "M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0",
+    "M2 12h5l3-9 4 18 3-9h5",
+    "M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6",
+    "M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3",
+    "M21 12a9 9 0 1 1-9-9M17 12a5 5 0 1 1-5-5M12 12l9-9",
+    "M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5"
+  ];
+  const healthIcon = index => {
+    const svg = $("menu").querySelector("svg").cloneNode(true);
+    svg.querySelector("path").setAttribute("d", healthIcons[index]);
+    return svg;
+  };
+  const displayName = value => value ? value[0].toUpperCase() + value.slice(1) : "–";
+
+  // Keep history in stable component order even when degraded cards move first.
+  const recordHealth = rows => {
+    healthChecks.push({ time: new Date().toLocaleString(), rows });
+    if (healthChecks.length > 60) healthChecks.shift();
+    if (shell.dataset.page === "health") paintHistory();
+  };
+  const paintHistory = () => {
+    const latest = healthChecks[healthChecks.length - 1];
+    if (!latest) return;
+    $("check-count").textContent = healthChecks.length + " of 60 checks this session";
+    $("check-list").replaceChildren(...latest.rows.map(({name,state}, index) => {
+      const line = el("div", "check-row");
+      const track = el("div", "check-track");
+      for (let i = healthChecks.length; i < 60; i++) track.append(el("i"));
+      for (const sample of healthChecks) {
+        const check = sample.rows[index];
+        const mark = el("i", check.state);
+        mark.title = sample.time + ", " + name + ", " + check.state + ", " + check.detail;
+        track.append(mark);
+      }
+      line.append(el("span","",name), track, el("span","health-state " + state,state));
+      return line;
+    }));
+  };
+
+  const paintHealth = (rows, metrics, attention) => {
+    const healthy = rows.filter(r => r.state === "Healthy").length;
+    const critical = rows.some(r => r.state === "Critical");
+    const state = critical ? "Critical" : attention ? "Degraded" : healthy === rows.length ? "Healthy" : "Observing";
+    $("health-summary").className = state;
+    $("health-title").textContent = state === "Healthy" ? "All Systems Operational" :
+      state === "Observing" ? "Awaiting Component Data" : critical ? "Critical Store Failure" : "Needs Attention";
+    $("health-count").textContent = healthy + "/" + rows.length + " healthy";
+    $("health-time").textContent = "Checked " + new Date().toLocaleTimeString();
+    $("health-stats").replaceChildren(...metrics.map(([icon,label,value]) => {
+      const tile = el("div","chart-card health-stat");
+      const body = el("div");
+      body.append(el("span","meta",label),el("strong","",value));
+      tile.append(healthIcon(icon),body);
+      return tile;
+    }));
+    const cards = rows.map((r,index) => {
+      const card = el("div","chart-card component");
+      const title = el("h3");
+      title.append(healthIcon(index),r.name,el("span","health-state " + r.state,r.state));
+      const list = el("dl");
+      for (const [label,value] of r.fields) {
+        list.append(el("dt","",label),el("dd","",value));
+      }
+      card.append(title,list);
+      if (r.state !== "Observing" && r.ok !== true) card.append(el("p","meta",r.detail));
+      return card;
+    });
+    const priority = {Critical:0, Degraded:1, Observing:2, Unavailable:2, Healthy:2};
+    const order = rows.map((r,i) => i).sort((a,b) => priority[rows[a].state] - priority[rows[b].state]);
+    $("health-components").replaceChildren(...order.map(i => cards[i]));
+    recordHealth(rows.map(({name,state,detail}) => ({name,state,detail})));
+  };
 
   const pct = (v) => (typeof v === "number" ? (v * 100).toFixed(1) + "%" : "–");
 
-  // renderHealth drives the banner, the Store tile and the System health card
-  // from the /admin/stats health object the dashboard already fetches each
-  // tick, plus the intel payload. Against an older server (no stats.health)
-  // all three hide themselves, like the dist/offenders fetches that resolve to
-  // null. Every string lands via textContent: this payload can contain a raw
-  // backend error.
   const renderHealth = (stats, intel) => {
     const banner = $("health-banner");
     const health = $("health-link");
     const h = stats.health;
     health.hidden = !h;
+    $("health-view").hidden = !h;
+    $("health-missing").hidden = !!h;
     if (!h) {
       banner.hidden = true;
-      $("t-store-tile").hidden = true;
-      $("health-h2").hidden = true;
-      $("health-card").hidden = true;
+      $("health-missing").textContent = "Component health is unavailable on this instance.";
+      lastCounters = null;
       return;
     }
-    $("t-store-tile").hidden = false;
-    $("health-h2").hidden = false;
-    $("health-card").hidden = false;
-
     const store = h.store || null;
     const signals = h.store_signals || {};
     const thresholds = h.store_thresholds || {};
@@ -4101,22 +4207,7 @@
       casFailed: fallback ? fallback.spent_cas_failed : undefined,
     });
 
-    // Store KPI tile.
-    const tile = $("t-store"), tileSub = $("t-store-sub");
     const storeDown = !!store && store.probed && !store.up;
-    if (!store || !store.probed) {
-      tile.textContent = "?";
-      tileSub.textContent = store ? "probe pending" : "no probe configured";
-    } else if (store.up) {
-      tile.textContent = "up";
-      tileSub.textContent = (store.backend || "store") + ", checked " + relTime(store.checked_at);
-    } else {
-      tile.textContent = "DOWN";
-      tileSub.textContent = (store.backend || "store") +
-        (store.stale ? ", probe stale" : ", failing open");
-    }
-    // Red only in the failure state; "up" keeps the normal ink colour.
-    tile.classList.toggle("down", storeDown);
 
     // A zero threshold means the signal is disabled, so it can never be crossed.
     const crossed = (value, limit) =>
@@ -4145,7 +4236,7 @@
     let hotOk = null, hotDetail = "no metrics";
     if (shed) {
       if (!deltas) {
-        hotDetail = "observing · " + count(shed.shed) + " shed since start";
+        hotDetail = "observing, " + count(shed.shed) + " shed since start";
       } else if (deltas.shed > 0) {
         hotOk = false;
         hotDetail = deltas.shed + " shed since the last refresh";
@@ -4168,7 +4259,7 @@
         ? sinks.map((s) => s.name + (s.healthy ? " ok" : " degraded")).join(", ")
         : "in-daemon enforcement only");
       for (const s of unhealthy) if (s.last_error) parts.push(s.last_error);
-      enfDetail = parts.join(" · ");
+      enfDetail = parts.join(", ");
     }
 
     let powOk = null, powDetail = "no metrics";
@@ -4176,7 +4267,7 @@
       const totals = count(fallback.issued_stateless_fallback) + " stateless fallback, " +
         count(fallback.spent_cas_failed) + " single-spend CAS failures since start";
       if (!deltas) {
-        powDetail = "observing · " + totals;
+        powDetail = "observing, " + totals;
       } else if (deltas.stateless > 0 || deltas.casFailed > 0) {
         powOk = false;
         powDetail = deltas.stateless + " stateless fallback, " + deltas.casFailed +
@@ -4203,26 +4294,45 @@
       const broken = feeds.filter((f) => !f.loaded || f.last_error);
       feedOk = broken.length === 0;
       feedDetail = broken.length
-        ? broken.map((f) => f.name + ": " + (f.last_error || "not loaded")).join(" · ")
+        ? broken.map((f) => f.name + ": " + (f.last_error || "not loaded")).join(", ")
         : feeds.length + " loaded, " +
           feeds.reduce((n, f) => n + (f.entries || 0), 0) + " entries";
     }
 
+    const latency = store?.probed ? (store.latency_ms || 0).toFixed(1) + " ms" : "–";
+    const entries = enf?.mirror?.seeded ? count(enf.mirror.entries) : "–";
+    const posture = displayName(stats.attack?.level);
+    const fallbacks = fallback ? count(fallback.issued_stateless_fallback) : "–";
     const rows = [
-      { name: "Store", ok: !storeDegraded, detail: storeDetail.join(" · ") },
-      { name: "Hot path", ok: hotOk, detail: hotDetail },
-      { name: "Enforcement", ok: enfOk, detail: enfDetail },
-      { name: "Proof of work", ok: powOk, detail: powDetail },
-      { name: "Attack posture", ok: attackOk, detail: attackDetail },
-      { name: "Reputation feeds", ok: feedOk, detail: feedDetail },
+      { name:"Store", ok:!storeDegraded, detail:storeDetail.join(", "), fields:[
+        ["Backend",displayName(store?.backend)], ["Probe Latency",latency],
+        ["Operations",h.store_ops ? count(h.store_ops.total) : "–"],
+        ["Errors",h.store_ops ? count(h.store_ops.errors) : "–"],
+        ["Error / Slow Rate",pct(signals.error_ratio) + " / " + pct(signals.slow_ratio)],
+        ["Last Probe",store?.probed ? clock(store.checked_at) : "–"]] },
+      { name:"Hot Path", observing:!!shed, ok:hotOk, detail:hotDetail, fields:[
+        ["Shed Since Start",shed ? count(shed.shed) : "–"],
+        ["Shed Since Last Check",deltas ? count(deltas.shed) : "–"],
+        ["Token Passes Under Load",shed ? count(shed.pass_token) : "–"]] },
+      { name:"Enforcement", ok:enfOk, detail:enfDetail, fields:[
+        ["Mirror",enf ? enf.mirror?.seeded ? "Seeded" : "Pending" : "–"],
+        ["Entries",entries], ["Enforcement",enf ? enf.sinks?.length ? "External sinks" : "In daemon" : "–"],
+        ...(enf?.sinks || []).map(s => [s.name, s.healthy ? "Healthy" : "Degraded"])] },
+      { name:"Proof of Work", observing:!!fallback, ok:powOk, detail:powDetail, fields:[
+        ["Stateless Fallbacks",fallbacks], ["CAS Failures",fallback ? count(fallback.spent_cas_failed) : "–"],
+        ["Failures Since Last Check",deltas ? count(deltas.casFailed) : "–"]] },
+      { name:"Attack Posture", ok:attackOk, detail:attackDetail, fields:[
+        ["Mode",posture], ["Since",hasTime(stats.attack?.since) ? new Date(stats.attack.since).toLocaleString() : "–"]] },
+      { name:"Reputation Feeds", ok:feedOk, detail:feedDetail, fields:[
+        ["Loaded",feeds.filter(f => f.loaded).length + " / " + feeds.length],
+        ["Entries",count(feeds.reduce((sum,f) => sum + (f.entries || 0),0))],
+        ["With Issues",count(feeds.filter(f => !f.loaded || f.last_error).length)]] }
     ];
-    // Degraded first; sort is stable, so everything else keeps its order.
-    rows.sort((a, b) => (a.ok === false ? 0 : 1) - (b.ok === false ? 0 : 1));
-    $("health-rows").replaceChildren(...rows.map((r) => {
-      const state = td(null, "");
-      state.appendChild(statePill(r.ok));
-      return row(td(null, r.name), state, td("wrap", r.detail));
-    }));
+    for (const r of rows) {
+      r.state = r.ok === true ? "Healthy" : r.ok === false ? "Degraded" :
+        r.observing ? "Observing" : "Unavailable";
+    }
+    if (storeDown) rows[0].state = "Critical";
 
     // Banner: worst first. A store outage is critical because protection has
     // silently degraded to fail-open; the rest is recoverable and still
@@ -4248,12 +4358,16 @@
     const degraded = rows.filter(r => r.ok === false);
     const messages = critical.concat(warning);
     const attention = messages.length || degraded.length || !$("attack-banner").hidden || !$("anomaly-banner").hidden;
+    paintHealth(rows, [
+      [0,"Store Latency",latency], [2,"Mirror Entries",entries],
+      [3,"PoW Fallbacks Since Start",fallbacks], [4,"Attack Posture",posture]
+    ], attention);
     health.textContent = attention ? "Needs Attention" : rows.every(r => r.ok === true) ? "Healthy" : "Observing";
     health.title = degraded.map(r => r.name).join(", ") || "System Health";
     health.classList.toggle("attention", Boolean(attention));
     health.classList.toggle("observing", !attention && rows.some(r => r.ok !== true));
     if (messages.length) {
-      banner.textContent = "Degraded: " + messages.join(" · ");
+      banner.textContent = "Degraded: " + messages.join(", ");
       banner.style.background = critical.length ? "#7a2020" : "#7a5a12";
       banner.hidden = false;
     } else {
@@ -4269,13 +4383,13 @@
     cell.appendChild(el("span", "chip" + (dc.pow_enabled ? " on" : ""), dc.pow_enabled ? "on" : "off"));
     const count = dc.pow_header_exemptions || 0;
     if (count > 0) {
-      cell.appendChild(el("span", "meta", " · " + count + " exemption" + (count === 1 ? "" : "s")));
+      cell.appendChild(el("span", "meta metric-note", count + " exemption" + (count === 1 ? "" : "s")));
     }
     const paths = Object.entries(dc.paths || {})
       .filter(([, path]) => (path.pow_header_exemptions || 0) > 0)
       .sort((a, b) => a[0].localeCompare(b[0]));
     if (paths.length > 0) {
-      cell.appendChild(el("span", "meta", " · " + paths.length + " path scope" + (paths.length === 1 ? "" : "s")));
+      cell.appendChild(el("span", "meta metric-note", paths.length + " path scope" + (paths.length === 1 ? "" : "s")));
       cell.title = "Header-based PoW exemptions by path:\n" + paths.map(([name, path]) =>
         name + ": " + path.pow_header_exemptions).join("\n");
     } else if (count > 0) {
@@ -4287,7 +4401,7 @@
   const renderTrafficObserver = (report) => {
     $("traffic-observer").hidden = !report?.enabled;
     if (!report?.enabled) return;
-    $("observer-replica").textContent = "Replica " + report.replica + " · Checkpoint: " + report.checkpoint;
+    $("observer-replica").textContent = "Replica " + report.replica + ", Checkpoint: " + report.checkpoint;
     const spread = (n) => n >= 256 ? "≥256" : String(n);
     const pct = (n, total) => total ? Math.round(100 * n / total) + "%" : "—";
     const scope = (s) => s.host + (s.path || " (all paths)");
@@ -4300,8 +4414,8 @@
     const recent = report.recent || [];
     $("observer-recent").hidden = !recent.length;
     $("observer-events").replaceChildren(...recent.slice().reverse().map((e) =>
-      el("li", "", scope(e) + " · " + new Date(e.start * 60000).toLocaleString() +
-        " · " + (e.end - e.start) + " min · peak " + e.peak + " requests/min")));
+      el("li", "", scope(e) + ", " + new Date(e.start * 60000).toLocaleString() +
+        ", " + (e.end - e.start) + " min, peak " + e.peak + " requests/min")));
   };
 
   const render = async (refreshBlocks = false) => {
@@ -4384,12 +4498,12 @@
       $("t-solved-sub").textContent = parts.length ? parts.join(", ") : "since start";
     }
     const reasons = Object.entries(stats.recent.by_reason || {}).sort((a, b) => b[1] - a[1]);
-    $("t-reason").textContent = reasons.length ? reasons[0][0] : "–";
+    $("t-reason").textContent = reasons.length ? (reasons[0][0] === "pow" ? "PoW" : reasons[0][0]) : "–";
     $("t-reason-n").textContent = reasons.length ? reasons[0][1] + " recent" : "";
     $("t-window").textContent = stats.recent.oldest
       ? "since " + clock(stats.recent.oldest) : "in the recent window";
 
-    // Store tile, degraded-component banner and the System health card. Fed by
+    // Health summary, component details and history. Fed by
     // the payloads already fetched above: no extra request, no new endpoint.
     renderHealth(stats, intel);
     // Active blocks (rendered through the pager). lastBlocks is already set by
@@ -4513,6 +4627,15 @@
     (e) => {
       if (e.message === "unauthorized") return;
       $("refreshed").textContent = "Refresh failed";
+      $("health-missing").hidden = false;
+      $("health-missing").textContent = "Refresh failed. Any displayed metrics are from the last successful check.";
+      $("health-summary").className = "Unavailable";
+      $("health-title").textContent = "Health Unavailable";
+      $("health-count").textContent = "Refresh failed";
+      lastCounters = null;
+      if (healthChecks.length) {
+        recordHealth(healthChecks[0].rows.map(({name}) => ({name,state:"Unavailable",detail:"Refresh failed"})));
+      }
       $("health-link").hidden = true;
       console.error(e);
     });
@@ -4664,6 +4787,13 @@
     $("inspector").close();
     $("detail").replaceChildren();
     closeMenu();
+    healthChecks.length = 0;
+    lastCounters = null;
+    $("health-view").hidden = true;
+    $("health-time").textContent = "";
+    $("health-missing").hidden = false;
+    $("health-missing").textContent = "Waiting for health data…";
+    $("check-list").replaceChildren();
     diagnostics.reset();
     lookupSeq++;
     lookupIP = null;

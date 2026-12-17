@@ -253,7 +253,7 @@ func TestPoWConfigCell(t *testing.T) {
 	for i, child := range got.Children {
 		texts[i] = child.Text
 	}
-	if fmt.Sprint(texts) != "[on  · 2 exemptions  · 2 path scopes]" {
+	if fmt.Sprint(texts) != "[on 2 exemptions 2 path scopes]" {
 		t.Errorf("children = %q, want status and exemption summaries", texts)
 	}
 	if got.Children[0].Class != "chip on" {
@@ -973,28 +973,28 @@ func TestSolveCell(t *testing.T) {
 			name: "a fast solve",
 			row:  solve(firefoxLinux, 878),
 			want: cell{Cls: "num", Text: "878 ms",
-				Title: "client-reported 878 ms · issued to redeemed 1.3 s · algorithm sha256 · 18 difficulty bits"},
+				Title: "client-reported 878 ms, issued to redeemed 1.3 s, algorithm sha256, 18 difficulty bits"},
 		},
 		{
 			// Over the 2 s bucket bound, so the cell is flagged.
 			name: "a slow solve",
 			row:  solve(firefoxLinux, 3770),
 			want: cell{Cls: "num slow", Text: "3.8 s",
-				Title: "client-reported 3.8 s · issued to redeemed 4.2 s · algorithm sha256 · 18 difficulty bits"},
+				Title: "client-reported 3.8 s, issued to redeemed 4.2 s, algorithm sha256, 18 difficulty bits"},
 		},
 		{
 			// The Kindle Fire. Over 10 s, the histogram's next bound.
 			name: "the outlier",
 			row:  solve(kindleSilk, 27014),
 			want: cell{Cls: "num veryslow", Text: "27.0 s",
-				Title: "client-reported 27.0 s · issued to redeemed 27.4 s · algorithm sha256 · 18 difficulty bits"},
+				Title: "client-reported 27.0 s, issued to redeemed 27.4 s, algorithm sha256, 18 difficulty bits"},
 		},
 		{
 			// millis(0) would render "0", which reads as an instant solve.
 			name: "no time reported",
 			row:  solve(firefoxLinux, 0),
 			want: cell{Cls: "num", Text: "–",
-				Title: "solve time not reported (no-JS redemption, or a value that could not be true) · issued to redeemed 400 ms · algorithm sha256 · 18 difficulty bits"},
+				Title: "solve time not reported (no-JS redemption, or a value that could not be true), issued to redeemed 400 ms, algorithm sha256, 18 difficulty bits"},
 		},
 		{
 			name: "an Argon2id solve",
@@ -1004,7 +1004,7 @@ func TestSolveCell(t *testing.T) {
 				"argon2_iterations": 2,
 			},
 			want: cell{Cls: "num", Text: "120 ms",
-				Title: "client-reported 120 ms · issued to redeemed 350 ms · algorithm argon2id · 8192 KiB, 2 iterations"},
+				Title: "client-reported 120 ms, issued to redeemed 350 ms, algorithm argon2id, 8192 KiB, 2 iterations"},
 		},
 	}
 	for _, c := range cases {
