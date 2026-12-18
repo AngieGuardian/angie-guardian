@@ -139,7 +139,7 @@ func jsRuntime(t *testing.T, decls ...string) *goja.Runtime {
 	  var $ = function (id) {
 	    if (!nodes[id]) {
 	      nodes[id] = {
-	        id: id, hidden: false, textContent: "", title: "", children: [],
+	        id: id, hidden: false, dataset: {}, textContent: "", title: "", children: [],
 	        getContext: function () { return {}; },
 	        replaceChildren: function () { this.children = Array.prototype.slice.call(arguments); },
 	      };
@@ -352,7 +352,7 @@ func TestOptionalStatusDistinguishesUnavailableAndStale(t *testing.T) {
 // though, so it must take miss counters only from that tick's payload while
 // continuing to report current missing-scope health from /admin/anomaly.
 func TestAnomalyBannerDoesNotUseStaleDistributionMisses(t *testing.T) {
-	vm := jsRuntime(t, "renderAnomalyHealth")
+	vm := jsRuntime(t, "showBanner", "renderAnomalyHealth")
 	type banner struct {
 		Hidden bool   `json:"hidden"`
 		Text   string `json:"text"`
@@ -362,7 +362,7 @@ func TestAnomalyBannerDoesNotUseStaleDistributionMisses(t *testing.T) {
 	  var current = { anomaly_misses: { "example.test": 7 } };
 	  lastDist = current;
 	  renderAnomalyHealth({ scopes: [], models: [] }, current);
-	  return { hidden: $("anomaly-banner").hidden, text: $("anomaly-banner").textContent };
+	  return { hidden: $("anomaly-banner").hidden, text: $("anomaly-banner-msg").textContent };
 	})()`, &got)
 	if got.Hidden || !strings.Contains(got.Text, "7 request(s)") {
 		t.Fatalf("current miss banner = %+v", got)
@@ -370,7 +370,7 @@ func TestAnomalyBannerDoesNotUseStaleDistributionMisses(t *testing.T) {
 
 	call(t, vm, `(function () {
 	  renderAnomalyHealth({ scopes: [], models: [] }, null);
-	  return { hidden: $("anomaly-banner").hidden, text: $("anomaly-banner").textContent };
+	  return { hidden: $("anomaly-banner").hidden, text: $("anomaly-banner-msg").textContent };
 	})()`, &got)
 	if !got.Hidden {
 		t.Errorf("stale lastDist escaped into banner: %+v", got)
@@ -381,7 +381,7 @@ func TestAnomalyBannerDoesNotUseStaleDistributionMisses(t *testing.T) {
 	    scopes: [{ mode: "enforce", scope: "defaults", coverage: "missing", model: "missing.json" }],
 	    models: [],
 	  }, null);
-	  return { hidden: $("anomaly-banner").hidden, text: $("anomaly-banner").textContent };
+	  return { hidden: $("anomaly-banner").hidden, text: $("anomaly-banner-msg").textContent };
 	})()`, &got)
 	if got.Hidden || !strings.Contains(got.Text, "1 configured scope(s) missing a baseline") ||
 		strings.Contains(got.Text, "request(s)") {

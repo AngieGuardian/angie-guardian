@@ -70,7 +70,6 @@
   h2 { font-size: 0.85rem; font-weight: 600; color: var(--ink-2);
        text-transform: uppercase; letter-spacing: 0.04em; margin: 1.75rem 0 0.5rem; }
   .meta { color: var(--muted); font-size: 0.8rem; }
-  .meta.stale-note { color: var(--critical); }
   /* Docs pointers: a small circled "i" beside a section heading linking to the
      matching page on angieguardian.org. Muted, so it reads as a footnote on the
      heading rather than a control. Opens in a new tab: a click must never
@@ -255,7 +254,6 @@
   .toolbar input:not([type="checkbox"]), .toolbar select {
     font: inherit; color: var(--ink); background: var(--surface);
     border: 1px solid var(--border); border-radius: 6px; padding: 0.25rem 0.5rem; }
-  .toolbar .err { color: var(--critical); font-size: 0.8rem; }
   .filter-builder { padding: 0.45rem 0.55rem; border: 1px solid var(--border);
                     border-radius: 8px; background: var(--plane); }
   .filter-builder[hidden] { display: none; }
@@ -308,14 +306,51 @@
   .diagnostics-card button { background: var(--grid); max-width: 100%; white-space: normal; }
   .diagnostics-card button:hover:not(:disabled) { border-color: var(--ink-2); }
   .diagnostics-card button:focus-visible { outline: 2px solid var(--ink-2); outline-offset: 2px; }
-  #diagnostics-status { margin: 0.6rem 0 0; }
-  #reload-panel { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
-                  margin: 1rem 0 0; padding: 0.6rem 0.9rem; border-radius: 6px;
-                  border: 1px solid var(--border); background: var(--surface); }
-  #reload-panel.bad { border-color: var(--critical); color: var(--critical); }
-  /* A YAML error is one long unbroken line often enough that it needs to be
-     allowed to break anywhere rather than push the buttons off the panel. */
-  #reload-msg { flex: 1 1 20rem; min-width: 0; overflow-wrap: anywhere; }
+  .notice {
+    --tone: light-dark(#2366af, #83baff);
+    --notice-symbol: "i";
+    display: flex; align-items: flex-start; gap: 12px; min-width: 0;
+    padding: 12px 16px; border-radius: 12px; color: var(--ink-2);
+    border: 1px solid color-mix(in srgb,var(--tone) 35%,var(--grid));
+    background: color-mix(in srgb,var(--tone) 8%,var(--surface));
+    overflow-wrap: anywhere;
+  }
+  .notice[data-state="success"] { --tone: var(--accent); --notice-symbol: "✓"; }
+  .notice[data-state="warning"] { --tone: var(--amber-text); --notice-symbol: "!"; }
+  .notice[data-state="error"] { --tone: var(--critical-deep); --notice-symbol: "×"; }
+  .notice::before {
+    content: var(--notice-symbol) / "";
+    display: grid; place-items: center; flex: none;
+    width: 32px; height: 32px; border-radius: 9px;
+    color: var(--tone); background: color-mix(in srgb,var(--tone) 12%,transparent);
+    font-size: 16px; font-weight: 700;
+  }
+  .notice-copy { flex: 1 1 12rem; min-width: 0; }
+  .notice-title { display: block; color: var(--ink); font-size: 15px; }
+  .notice-detail:empty { display: none; }
+  .notice--compact {
+    align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; font-size: 13px;
+  }
+  .notice--compact::before { width: 22px; height: 22px; border-radius: 6px; font-size: 14px; }
+  .notice--compact:empty {
+    position: absolute; width: 1px; height: 1px; padding: 0; border: 0;
+    overflow: hidden; clip-path: inset(50%);
+  }
+  .notice--compact:empty::before { content: none; }
+  .toolbar > .notice { flex: 1 1 100%; }
+  .notice-stack { display: grid; gap: 16px; }
+  .notice-stack:has(> :not([hidden])) { margin-bottom: 16px; }
+  #reload-panel { flex-wrap: wrap; }
+  #reload-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-inline-start: auto; }
+  #reload-dismiss {
+    display: grid; place-items: center; flex: none; width: 40px; height: 40px;
+    padding: 0; border-color: transparent; background: transparent; color: var(--ink-2);
+  }
+  #reload-dismiss:hover { color: var(--ink); background: color-mix(in srgb,var(--ink) 8%,transparent); }
+  #reload-dismiss:focus-visible { outline-color: var(--tone); outline-offset: 2px; }
+  #gate-err:not(:empty), #panel-message:not(:empty), #diagnostics-status { margin-top: 12px; }
+  #health-missing, #offenders-stale, #distributions-stale, #angie-note, #blocks-stale { margin: 0 0 16px; }
+  #lu-block-status:not(:empty), #lu-intel-status:not(:empty) { margin-bottom: 8px; }
 
   /* Token gate */
   #gate { min-height: 100dvh; display: grid; place-items: center; padding: 20px 16px;
@@ -330,8 +365,6 @@
     border: 1px solid var(--border); border-radius: 8px; padding: 0 13px; height: 46px; }
   #gate input::placeholder { color: var(--muted); font-size: 14px; }
   #gate input:focus { outline: 3px solid color-mix(in srgb,var(--accent) 16%,transparent); border-color: var(--accent); }
-  #gate .err { color: var(--critical); margin-top: 8px; overflow-wrap: anywhere; }
-  #gate .err:empty { display: none; }
   #gate button, #gate p { display: flex; align-items: center; justify-content: center; gap: 8px; }
   #gate button { width: 100%; height: 44px; margin-top: 18px; font-size: 15px; font-weight: 600;
     color: white; background: #047857; border: 0; border-radius: 8px; }
@@ -587,7 +620,6 @@
   #inspector #lu-controls { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px; align-items: center; }
   #inspector #lu-block-reason { flex: 1 1 100px; min-width: 90px; }
   #inspector #lu-block-ttl { width: 98px; }
-  #inspector #lu-err:empty { display: none; }
   #lu-controls { display: contents; }
   #inspector #lu-intel { color: var(--ink); font-size: 14px; margin-top: 16px; }
   #inspector #lu-dec-totals { border-top: 1px solid var(--grid); padding-top: 16px; }
@@ -597,7 +629,6 @@
   #inspector .panel-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 14px 0; }
   #inspector .panel-actions a { display: inline-flex; align-items: center; min-height: 36px; }
   #inspector button { min-height: 36px; }
-  #panel-message:not(:empty) { margin-top: 14px; }
   #request-preview p { margin: 8px 0; }
   #request-preview h3 { margin: 16px 0 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
   #request-preview strong { display: block; margin-top: 18px; }
@@ -732,7 +763,7 @@
     <label for="token-input">Admin Token</label>
     <input id="token-input" type="password" autocomplete="off" placeholder="Enter your admin token"
            aria-describedby="gate-err token-note" required>
-    <div class="err" id="gate-err" role="alert"></div>
+    <div class="notice notice--compact" id="gate-err" role="alert" data-state="error"></div>
     <button type="submit">Log In <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
     <p id="token-note"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg>Token stored only in this tab</p>
     <details>
@@ -791,9 +822,45 @@
     </div>
   </header>
 
-  <div id="attack-banner" role="status" hidden
-       style="margin:1rem 0 0;padding:.6rem .9rem;border-radius:6px;font-weight:600;
-              background:#7a2020;color:#fff;"></div>
+  <div class="notice-stack">
+    <div class="notice" id="attack-banner" data-state="warning" hidden>
+      <div class="notice-copy" role="status">
+        <strong class="notice-title" id="attack-banner-title">Attack Mode</strong>
+        <span class="notice-detail" id="attack-banner-msg"></span>
+      </div>
+    </div>
+    <div class="notice" id="anomaly-banner" data-state="warning" hidden>
+      <div class="notice-copy" role="status">
+        <strong class="notice-title" id="anomaly-banner-title">Anomaly Coverage Degraded</strong>
+        <span class="notice-detail" id="anomaly-banner-msg"></span>
+      </div>
+    </div>
+    <div class="notice" id="health-banner" data-state="warning" hidden>
+      <div class="notice-copy" role="status">
+        <strong class="notice-title" id="health-banner-title">System Health Degraded</strong>
+        <span class="notice-detail" id="health-banner-msg"></span>
+      </div>
+    </div>
+    <div class="notice" id="refresh-banner" data-state="warning" hidden>
+      <div class="notice-copy" role="status">
+        <strong class="notice-title" id="refresh-banner-title">Dashboard Refresh Failed</strong>
+        <span class="notice-detail" id="refresh-banner-msg"></span>
+      </div>
+    </div>
+    <div class="notice" id="reload-panel" data-state="info" hidden>
+      <div class="notice-copy" role="status">
+        <strong class="notice-title" id="reload-panel-title"></strong>
+        <span class="notice-detail" id="reload-panel-msg"></span>
+      </div>
+      <div id="reload-actions">
+        <button type="button" id="reload-confirm" hidden>Reload Anyway</button>
+        <button type="button" id="reload-dismiss" aria-label="Dismiss Reload Notice" title="Dismiss">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <section data-pages="activity" hidden>
   <section id="traffic-observer" hidden>
     <h2>Traffic observer</h2>
@@ -805,26 +872,6 @@
     <details id="observer-recent" hidden><summary>Completed observations</summary><ul id="observer-events"></ul></details>
   </section>
   </section>
-  <div id="anomaly-banner" role="status" hidden
-       style="margin:1rem 0 0;padding:.6rem .9rem;border-radius:6px;font-weight:600;
-              background:#7a2020;color:#fff;"></div>
-
-  <!-- Degraded-component banner. The background is set from script: red when
-       the store is unreachable (Guardian is silently failing open), amber for
-       recoverable degradation that is still protecting traffic. -->
-  <div id="health-banner" role="status" hidden
-       style="margin:1rem 0 0;padding:.6rem .9rem;border-radius:6px;font-weight:600;
-              background:#7a2020;color:#fff;"></div>
-
-  <!-- Config-reload outcome. Last in the banner stack: it answers a click the
-       operator just made, while the banners above report the state of the
-       traffic, which outranks it. -->
-  <div id="reload-panel" role="status" hidden>
-    <span id="reload-msg"></span>
-    <button type="button" id="reload-confirm" hidden>Reload anyway</button>
-    <button type="button" id="reload-dismiss">Dismiss</button>
-  </div>
-
   <section data-pages="overview" hidden>
   <div class="tiles">
     <div class="tile"><div class="label"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Active Blocks</div>
@@ -843,7 +890,7 @@
   <div class="chart-card" id="traffic-summary" hidden>
     <h2><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h18v7H3zM3 14h18v7H3zM6 6.5h1M6 17.5h1"/></svg>
       Server Traffic <a href="#server">View Details →</a></h2>
-    <span id="traffic-state" class="meta" hidden></span>
+    <div class="notice notice--compact" id="traffic-state" role="status" hidden></div>
     <div id="traffic-metrics">
       <div>
         <div class="meta">Requests per Second</div>
@@ -863,7 +910,7 @@
   </div>
   </section>
   <section data-pages="health" hidden>
-  <p class="meta" id="health-missing">Waiting for health data…</p>
+  <p class="notice notice--compact" id="health-missing" role="status" data-state="info">Waiting for health data…</p>
   <div id="health-view" hidden>
     <div id="health-summary">
       <strong id="health-title"></strong>
@@ -893,7 +940,7 @@
     <p>Capture goroutine stacks and run leak detection. This triggers a GC cycle and may briefly affect latency.</p>
     <p class="meta">Leak detection cannot identify every stuck goroutine. Download both profiles for inspection with <code>go tool pprof</code>.</p>
     <button type="button" id="diagnostics-capture" disabled>Capture and download profiles</button>
-    <p id="diagnostics-status" role="status" aria-live="polite">Checking availability…</p>
+    <p class="notice notice--compact" id="diagnostics-status" role="status" data-state="info">Checking availability…</p>
   </div>
 
   </section>
@@ -994,7 +1041,7 @@
            title="Accepts s, m, h, d, w, mon, y (e.g. 30m, 12h, 30d, 1y). Default 24h.">
     <input id="block-reason" aria-label="Block reason" placeholder="reason" size="16" maxlength="200">
     <button type="submit" class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block IP</button>
-    <span class="err" id="block-err"></span>
+    <span class="notice notice--compact" id="block-err" role="status" data-state="error"></span>
   </form>
   <div class="toolbar">
     <label class="opt reset-backoff-opt"
@@ -1003,6 +1050,7 @@
       Unblock also resets the repeat-offender backoff
     </label>
   </div>
+  <div class="notice notice--compact" id="blocks-stale" role="status" data-state="warning" hidden>Active blocks could not be refreshed. Any displayed blocks are from the last successful refresh.</div>
   <div class="tablewrap">
     <table>
       <thead><tr><th title="Blocked address; click to look it up">IP</th>
@@ -1035,7 +1083,7 @@
     <input id="lookup-ip" aria-label="IP address or request ID" placeholder="IP address or request ID" size="24" autocomplete="off">
     <button type="submit" class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Look up</button>
     <button type="button" id="lookup-clear" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Clear</button>
-    <span class="err" id="lookup-err"></span>
+    <span class="notice notice--compact" id="lookup-err" role="status" data-state="error"></span>
   </form>
   <div id="request-card" aria-live="polite" hidden></div>
   <div id="lookup-card" hidden>
@@ -1055,8 +1103,10 @@
         <input id="lu-block-reason" aria-label="Block reason" placeholder="reason" size="14" maxlength="200" hidden>
         <button type="button" id="lu-block" hidden class="action-icon"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M6 6l12 12"/></svg>Block</button>
       </div>
-      <span class="err" id="lu-err" role="status"></span>
+      <span class="notice notice--compact" id="lu-err" role="status" data-state="error"></span>
     </div>
+    <div class="notice notice--compact" id="lu-block-status" data-state="warning" role="status"></div>
+    <div class="notice notice--compact" id="lu-intel-status" data-state="warning" role="status"></div>
     <div class="meta" id="lu-intel"></div>
     <div id="lu-feeds"></div>
     <div class="toolbar" id="lu-dec-totals" style="margin:0.6rem 0 0;" hidden></div>
@@ -1126,7 +1176,7 @@
     <datalist id="f-suggestions"></datalist>
     <button type="submit">Apply</button>
     <button id="f-cancel" type="button">Cancel</button>
-    <span class="err" id="f-builder-err" role="alert"></span>
+    <span class="notice notice--compact" id="f-builder-err" role="alert" data-state="error"></span>
   </form>
   <div class="facet-list" id="f-facets" aria-label="Active decision filters"></div>
   <div class="tablewrap">
@@ -1162,11 +1212,12 @@
 
   <section data-pages="overview offenders" hidden>
   <h2>Top Offenders <span class="meta">(recent window, non-allow decisions)</span>
-      <span class="meta stale-note" id="offenders-stale" role="status" hidden></span><a class="help"
+      <a class="help"
       href="https://angieguardian.org/guide/admin#top-offenders"
       target="_blank" rel="noopener noreferrer"
       title="Docs: ranked sources, the world map and its controls"
       aria-label="Documentation: top offenders">i</a></h2>
+  <div class="notice notice--compact" id="offenders-stale" role="status" hidden data-state="warning"></div>
   <div class="split geography">
   <!-- World map: only rendered when a location_db is loaded (see renderGeoMap). -->
   <div class="charts" id="geomap-card" hidden>
@@ -1243,8 +1294,8 @@
     <div class="chart-group-head">
       <span class="title">Totals</span>
       <span class="meta">counted since daemon start</span>
-      <span class="meta stale-note" id="distributions-stale" role="status" hidden></span>
     </div>
+    <div class="notice notice--compact" id="distributions-stale" role="status" hidden data-state="warning"></div>
     <div class="charts even">
       <div class="chart-card">
         <div class="label"><span>Proof-of-work funnel</span>
@@ -1390,7 +1441,7 @@
       target="_blank" rel="noopener noreferrer"
       title="Docs: enabling the Angie API and what each panel needs"
       aria-label="Documentation: server traffic from the Angie API">i</a></h2>
-  <div class="empty" id="angie-note" hidden></div>
+  <div class="notice notice--compact" id="angie-note" hidden role="status" data-state="info"></div>
   <div class="tiles" id="angie-tiles" hidden>
     <div class="tile" id="ta-version-tile" hidden><div class="label">Angie</div>
       <div class="value text" id="ta-version">–</div>
@@ -1563,7 +1614,7 @@
     <div id="detail" hidden></div>
     <div id="request-preview" hidden></div>
     <div id="ip-preview" hidden>
-      <div id="panel-message" role="status"></div>
+      <div class="notice notice--compact" id="panel-message" role="status" data-state="info"></div>
       <div class="panel-actions" id="ip-actions"></div>
       <div id="ip-result"></div>
     </div>
@@ -1613,6 +1664,20 @@
     }));
   };
 
+  const setNotice = (notice, state, message) => {
+    notice.dataset.state = state;
+    if (notice.textContent !== message) notice.textContent = message;
+  };
+
+  const showBanner = (panel, state, title, message) => {
+    const heading = $(panel.id + "-title");
+    const detail = $(panel.id + "-msg");
+    panel.dataset.state = state;
+    panel.hidden = false;
+    if (heading.textContent !== title) heading.textContent = title;
+    if (detail.textContent !== message) detail.textContent = message;
+  };
+
   // Optional panels keep their last useful render through a transient fetch
   // failure, but must never sit under a fresh page timestamp without saying
   // that they are stale. Before the first successful fetch there is no last
@@ -1624,9 +1689,10 @@
       status.hidden = true;
       return;
     }
-    status.textContent = noun + (hasLast
+    const message = noun + (hasLast
       ? " could not be refreshed; showing last known data"
       : " could not be loaded");
+    if (status.textContent !== message) status.textContent = message;
     status.hidden = false;
   };
 
@@ -2622,7 +2688,7 @@
     const missingScopes = scopes.filter((scope) => scope.coverage === "missing");
     // Miss counters share /admin/distributions with the registry charts. Those
     // charts may retain a clearly-labelled last-known payload, but this global
-    // red banner must only carry counters from the current tick: otherwise a
+    // warning must only carry counters from the current tick: otherwise a
     // transient failure or daemon restart presents old misses as a live alert.
     const misses = currentDist ? Object.values(currentDist.anomaly_misses || {})
       .reduce((total, value) => total + value, 0) : 0;
@@ -2631,8 +2697,7 @@
       const parts = [];
       if (missingScopes.length) parts.push(missingScopes.length + " configured scope(s) missing a baseline");
       if (misses) parts.push(Math.round(misses) + " request(s) had no matching baseline since start");
-      banner.textContent = "Anomaly coverage: " + parts.join("; ");
-      banner.hidden = false;
+      showBanner(banner, "warning", "Anomaly Coverage Degraded", parts.join(". ") + ".");
     } else {
       banner.hidden = true;
     }
@@ -3215,19 +3280,21 @@
     ANGIE_PANELS.forEach((id) => { $(id).hidden = true; });
     $("traffic-summary").hidden = !enabled;
     $("traffic-state").hidden = available;
-    $("traffic-state").textContent = !data || data.error
-      ? "Traffic data unavailable" : "No server zones reported";
+    const unavailable = !data || data.error;
+    setNotice($("traffic-state"), unavailable ? "warning" : "info",
+      unavailable ? "Traffic data unavailable." : "No server zones reported.");
     $("traffic-metrics").hidden = !available;
     if (!data || data.enabled === false) {
       note.hidden = false;
-      note.textContent = data ? "Angie integration is off. Configure admin.angie_api to show server traffic."
-        : "Server traffic could not be refreshed.";
+      setNotice(note, data ? "info" : "warning",
+        data ? "Angie integration is off. Configure admin.angie_api to show server traffic."
+          : "Server traffic could not be refreshed.");
       return;
     }
     // Configured but unreachable: show a note, hide the data widgets.
     if (data.error) {
       note.hidden = false;
-      note.textContent = "Angie API unreachable: " + data.error;
+      setNotice(note, "error", "Angie API unreachable: " + data.error);
       return;
     }
     note.hidden = true; note.textContent = "";
@@ -4184,12 +4251,10 @@
         try {
           res = await unblock(b.ip);
         } catch (err) {
-          // A failed unblock used to leave the row sitting there with no
-          // explanation; the panel already has an error span, so use it.
-          if (err.message !== "unauthorized") $("block-err").textContent = "unblock failed: " + err.message;
+          if (err.message !== "unauthorized") setNotice($("block-err"), "error", "Unblock failed: " + err.message);
           return;
         }
-        $("block-err").textContent = resetWarning(res);
+        setNotice($("block-err"), "warning", resetWarning(res));
         lastBlocksAt = 0;
         refreshAfterAction();
       });
@@ -4197,13 +4262,8 @@
       return row(ipCell(b.ip), td("wrap", b.reason),
         td("time", b.expires_at ? relTime(b.expires_at) : "never"), act);
     }));
-    // "No active blocks" would be a lie when the store simply could not be
-    // read; say which of the two it is.
-    const empty = $("blocks-empty");
-    empty.textContent = blocksStale
-      ? "Could not read active blocks: the store is unreachable. Showing the last known list."
-      : "No active blocks.";
-    empty.hidden = all.length > 0 && !blocksStale;
+    $("blocks-stale").hidden = !blocksStale;
+    $("blocks-empty").hidden = all.length > 0 || blocksStale;
 
     $("blk-pager").hidden = all.length <= BLK_PAGE_SIZE;
     $("blk-first").disabled = $("blk-prev").disabled = blkPage === 0;
@@ -4301,7 +4361,7 @@
     lookupIP = null;
     $("lookup-card").hidden = true;
     $("ip-result").append($("lookup-card"));
-    $("panel-message").textContent = "Looking up " + ip + "…";
+    setNotice($("panel-message"), "info", "Looking up " + ip + "…");
     const full = el("a", "", "Open Full IP Lookup →");
     fullLookup(full, "ip", ip, openLookup);
     $("ip-actions").replaceChildren(copyButton("Copy IP", ip), full);
@@ -4329,7 +4389,7 @@
     // already-open lookup is known-valid, so a later failure (store outage)
     // renders inline instead of closing the card mid-incident.
     if (fresh && block.error && intel.error) {
-      message.textContent = block.error;
+      setNotice(message, "error", "IP lookup failed: " + block.error);
       return;
     }
     // Prefer the backend's canonical form ("::ffff:1.2.3.4" becomes "1.2.3.4")
@@ -4351,9 +4411,10 @@
     const showUnblock = (on) => {
       for (const id of ["lu-unblock", "lu-reset-backoff-opt"]) $(id).hidden = !on;
     };
+    setNotice($("lu-block-status"), "warning", block.error ? "Block status unavailable: " + block.error : "");
     if (block.error) {
       chip.replaceChildren(el("span", "chip", "unknown"));
-      $("lu-block-detail").textContent = "block status unavailable: " + block.error;
+      $("lu-block-detail").textContent = "";
       showUnblock(false);
       // Status unknown, so offer neither action: the store is unreachable and
       // both would fail anyway.
@@ -4376,8 +4437,9 @@
     const intelLine = $("lu-intel");
     intelLine.title = "";
     const feeds = $("lu-feeds");
+    setNotice($("lu-intel-status"), "warning", intel.error ? "Intelligence lookup failed: " + intel.error : "");
     if (intel.error) {
-      intelLine.textContent = "intel lookup failed: " + intel.error;
+      intelLine.textContent = "";
       feeds.replaceChildren();
     } else if (!intel.enabled) {
       intelLine.textContent = "IP intelligence not configured.";
@@ -4574,7 +4636,7 @@
     $("health-missing").hidden = !!h;
     if (!h) {
       banner.hidden = true;
-      $("health-missing").textContent = "Component health is unavailable on this instance.";
+      setNotice($("health-missing"), "info", "Component health is unavailable on this instance.");
       lastCounters = null;
       return;
     }
@@ -4765,9 +4827,8 @@
     health.classList.toggle("attention", Boolean(attention));
     health.classList.toggle("observing", !attention && rows.some(r => r.ok !== true));
     if (messages.length) {
-      banner.textContent = "Degraded: " + messages.join(", ");
-      banner.style.background = critical.length ? "#7a2020" : "#7a5a12";
-      banner.hidden = false;
+      showBanner(banner, critical.length ? "error" : "warning",
+        critical.length ? "Critical System Health" : "System Health Degraded", messages.join(". ") + ".");
     } else {
       banner.hidden = true;
     }
@@ -4857,9 +4918,10 @@
     // Attack-mode banner: shown only when the posture is above normal.
     const banner = $("attack-banner");
     if (stats.attack && stats.attack.level && stats.attack.level !== "normal") {
-      banner.textContent = "Attack mode: " + stats.attack.level.toUpperCase() +
-        (hasTime(stats.attack.since) ? " since " + clock(stats.attack.since) : "");
-      banner.hidden = false;
+      const attacking = stats.attack.level === "attack";
+      const posture = attacking ? "Attack Mode Active" : "Elevated Attack Posture";
+      const since = hasTime(stats.attack.since) ? "Active since " + clock(stats.attack.since) + "." : "";
+      showBanner(banner, attacking ? "error" : "warning", posture, since);
     } else {
       banner.hidden = true;
     }
@@ -4985,6 +5047,7 @@
     // Charts consume the compact ring feed + lastChallenges set above.
     renderCharts();
 
+    $("refresh-banner").hidden = true;
     $("refreshed").textContent = "updated " + new Date().toLocaleTimeString();
   };
 
@@ -5029,8 +5092,9 @@
     (e) => {
       if (e.message === "unauthorized") return;
       $("refreshed").textContent = "Refresh failed";
-      $("health-missing").hidden = false;
-      $("health-missing").textContent = "Refresh failed. Any displayed metrics are from the last successful check.";
+      $("health-missing").hidden = true;
+      showBanner($("refresh-banner"), "warning", "Dashboard Refresh Failed",
+        "Any displayed data is from the last successful refresh.");
       $("health-summary").className = "Unavailable";
       $("health-title").textContent = "Health Unavailable";
       $("health-count").textContent = "Refresh failed";
@@ -5056,7 +5120,15 @@
   const makeDiagnosticsController = (request, download, show, makeAbort, schedule = () => null, cancel = () => {}) => {
     const path = "/admin/diagnostics/goroutines";
     let epoch = 0, busy = false, refreshing = false, abort = null, status = null, message = "", cooldownTimer = null;
-    const paint = (phase = "") => show(diagnosticsView(status, phase, message));
+    let messageState = "info";
+    const paint = (phase = "") => {
+      let state = "info";
+      if (!phase) {
+        if (message) state = messageState;
+        else if (status?.retry_after_seconds > 0) state = "warning";
+      }
+      show({...diagnosticsView(status, phase, message), state});
+    };
     const armCooldown = () => {
       cancel(cooldownTimer); cooldownTimer = null;
       if (busy) return;
@@ -5080,6 +5152,7 @@
         if (current !== epoch || err.message === "unauthorized" || err.message === "session ended") return;
         status = null;
         message = "Diagnostics unavailable: " + err.message;
+        messageState = "error";
       } finally {
         if (current === epoch) { refreshing = false; paint(); armCooldown(); }
       }
@@ -5104,9 +5177,11 @@
         await download(response, () => current === epoch);
         if (current !== epoch) return;
         message = "Download initiated. Inspect both profiles with go tool pprof.";
+        messageState = "success";
       } catch (err) {
         if (current !== epoch || err.message === "unauthorized" || err.message === "session ended") return;
         message = "Capture failed: " + err.message;
+        messageState = err.status === 429 ? "warning" : "error";
         if (err.status === 429 && status) status.retry_after_seconds = err.retryAfter;
       } finally {
         if (current === epoch) {
@@ -5144,7 +5219,7 @@
   };
   const diagnostics = makeDiagnosticsController(apiResponse, downloadDiagnostics, (view) => {
     $("diagnostics-capture").disabled = view.disabled;
-    $("diagnostics-status").textContent = view.message;
+    setNotice($("diagnostics-status"), view.state, view.message);
   }, () => new AbortController(), setTimeout, clearTimeout);
   $("diagnostics-capture").addEventListener("click", () => diagnostics.capture());
   const tick = () => {
@@ -5198,7 +5273,8 @@
     $("health-view").hidden = true;
     $("health-time").textContent = "";
     $("health-missing").hidden = false;
-    $("health-missing").textContent = "Waiting for health data…";
+    setNotice($("health-missing"), "info", "Waiting for health data…");
+    for (const id of ["attack-banner", "anomaly-banner", "health-banner", "refresh-banner"]) $(id).hidden = true;
     $("check-list").replaceChildren();
     diagnostics.reset();
     lookupSeq++;
@@ -5260,11 +5336,7 @@
   // into a flat rejection with no hint of which key caused it. The preflight
   // names them before anything is sent, which is the difference between "your
   // reload did nothing" and "your reload did nothing because of listen".
-  const showReload = (msg, bad) => {
-    $("reload-msg").textContent = msg;
-    $("reload-panel").classList.toggle("bad", !!bad);
-    $("reload-panel").hidden = false;
-  };
+  const showReload = (state, title, msg) => showBanner($("reload-panel"), state, title, msg);
   const hideReload = () => {
     $("reload-confirm").hidden = true;
     $("reload-panel").hidden = true;
@@ -5282,15 +5354,14 @@
       // 422 means the daemon refused the file and kept serving on the config it
       // already had. The daemon's own reason is the whole value of the message,
       // so it is passed through untouched.
-      showReload(err.status === 422
-        ? "Reload rejected, the running config is untouched: " + err.message
-        : "Reload failed: " + err.message, true);
+      showReload("error", err.status === 422 ? "Reload Rejected" : "Reload Failed",
+        err.status === 422 ? "The running configuration is unchanged. " + err.message : err.message);
       return;
     } finally {
       $("reload").disabled = false;
       $("reload-confirm").hidden = true;
     }
-    showReload("Config reloaded.");
+    showReload("success", "Configuration Reloaded", "Guardian is running with the latest settings from guardian.yaml.");
     // The per-domain table and the health card are drawn from /admin/config and
     // /admin/stats on the tick, so pull one now rather than leave a pre-reload
     // view sitting under a message that says it changed.
@@ -5306,9 +5377,8 @@
     } catch (err) {
       if (err.message === "unauthorized") return;
       if (err.status === 503) { $("reload").hidden = true; return; }
-      showReload(err.status === 422
-        ? "guardian.yaml on disk does not load, so nothing was applied and the running config is untouched: " + err.message
-        : "Preflight failed, nothing was applied: " + err.message, true);
+      showReload("error", err.status === 422 ? "Invalid Configuration" : "Reload Check Failed",
+        "No changes were applied. " + err.message);
       return;
     } finally {
       $("reload").disabled = false;
@@ -5320,16 +5390,19 @@
     // restart, instead of reading a bare rejection afterwards. The send stays
     // available because the file can be fixed between this verdict and the
     // click, and because the daemon's own answer is worth having.
-    showReload("Only a restart applies these changed keys: " +
-      (pre.restart_required || []).join(", ") +
-      ". guardiand rejects the whole reload while they differ from the running process, so nothing on disk is applied until you revert them or restart.");
+    showReload("warning", "Restart Required",
+      "These changed keys require a restart: " + (pre.restart_required || []).join(", ") +
+      ". To reload the file, revert those keys or restart Guardian to apply all changes.");
     $("reload-confirm").hidden = false;
   });
   $("reload-confirm").addEventListener("click", () => {
     hideReload();
     applyReload();
   });
-  $("reload-dismiss").addEventListener("click", hideReload);
+  $("reload-dismiss").addEventListener("click", () => {
+    hideReload();
+    $("reload").focus();
+  });
 
   // Block-an-IP form.
   $("block-form").addEventListener("submit", async (e) => {
@@ -5350,7 +5423,7 @@
       lastBlocksAt = 0;
       refreshAfterAction();
     } catch (err) {
-      $("block-err").textContent = "block failed: " + err.message;
+      setNotice($("block-err"), "error", "Block failed: " + err.message);
     }
   });
 
@@ -5382,10 +5455,10 @@
     try {
       res = await unblock(target);
     } catch (err) {
-      if (lookupIP === target && err.message !== "unauthorized") $("lu-err").textContent = "unblock failed: " + err.message;
+      if (lookupIP === target && err.message !== "unauthorized") setNotice($("lu-err"), "error", "Unblock failed: " + err.message);
       return;
     }
-    if (lookupIP === target) $("lu-err").textContent = resetWarning(res);
+    if (lookupIP === target) setNotice($("lu-err"), "warning", resetWarning(res));
     lastBlocksAt = 0;
     refreshAfterAction();
   });
@@ -5408,7 +5481,7 @@
         body: JSON.stringify(body),
       });
     } catch (err) {
-      if (lookupIP === target && err.message !== "unauthorized") $("lu-err").textContent = "block failed: " + err.message;
+      if (lookupIP === target && err.message !== "unauthorized") setNotice($("lu-err"), "error", "Block failed: " + err.message);
       return;
     }
     if (lookupIP === target) resetLookupForm();
